@@ -1,0 +1,357 @@
+metadata:
+  name: TradeGraph Live Base Graph Ontology
+  version: 0.4.0
+  coverage:
+    start: '2021-01-01T00:00:00+09:00'
+    end: '2026-07-31T23:59:59+09:00'
+    timezone: Asia/Seoul
+  status: curated_base_seed_corrected
+  purpose: Evidence-bound temporal domain knowledge graph for Korean SME and sole-proprietor trade-risk decisions,
+    with a logically separate system-provenance layer for Chronos-2, KG2TS and TradeLink components.
+designPrinciples:
+- Evidence before fluency
+- Fact, observation, interpretation, model signal and scenario are distinct classes
+- Conditional relations replace unsupported deterministic causality
+- Bitemporal fields preserve event/valid and record knowledge times
+- Abstention is a first-class result
+- Graph candidate generation does not replace deterministic eligibility or compliance gates
+- Historical domain events and system/model provenance are stored in separate registries and excluded from each
+  other’s statistics.
+- A forecasting model generates a forecast distribution, not the underlying economic risk.
+- Deal-specific risk is derived from forecast distribution plus DealTwin exposure and constraints.
+- A publisher or reporting organization is not treated as the causal actor of the reported real-world event.
+idConventions:
+  Entity: ENT-{DOMAIN}-{SLUG}
+  Event: EVT-{DOMAIN}-{DATE}-{SLUG}
+  Observation: OBS-{INDICATOR}-{DATE}
+  Relation: REL-{SUBJECT}-{PREDICATE}-{OBJECT}
+  Evidence: EVD-{SOURCE}-{SLUG}
+  Feature: FEAT-{SLUG}
+  Signal: SIG-TPL-{SLUG}
+topClasses:
+  Actor:
+  - SME
+  - SoleProprietor
+  - Counterparty
+  - Bank
+  - Insurer
+  - GovernmentAgency
+  - CentralBank
+  - RegulatoryAuthority
+  - CustomsAuthority
+  - InternationalOrganization
+  - ResearchOrganization
+  TradeObject:
+  - TradeDeal
+  - ExportDeal
+  - ImportDeal
+  - Product
+  - HSCode
+  - HSCodeGroup
+  - Shipment
+  - TradeRoute
+  - Port
+  - CashFlow
+  - PaymentTerm
+  - CurrencyExposure
+  TradeDocument:
+  - Contract
+  - LetterOfCredit
+  - CommercialInvoice
+  - PackingList
+  - BillOfLading
+  - AirWaybill
+  - CertificateOfOrigin
+  - InsuranceCertificate
+  - InspectionCertificate
+  - CertificationDocument
+  MacroEntity:
+  - EconomicIndicator
+  - IndicatorRelease
+  - Observation
+  - Revision
+  - CentralBankDecision
+  - CentralBankCommunication
+  - MarketInstrument
+  - MarketIndex
+  - Yield
+  - ExchangeRate
+  - MarketRegime
+  - CommodityPrice
+  RegulatoryObject:
+  - Regulation
+  - TradePolicy
+  - TariffRule
+  - SanctionsEntry
+  - Requirement
+  - Prohibition
+  - Exception
+  - EligibilityRule
+  - EffectivePeriod
+  DecisionObject:
+  - RiskFactor
+  - RiskState
+  - HardBlock
+  - Scenario
+  - ModelSignal
+  - MitigationAction
+  - FinancialProduct
+  - HedgeInstrument
+  - Deadline
+  - SignalCandidate
+  - Abstention
+  - RiskAssessment
+  ProvenanceObject:
+  - Source
+  - Evidence
+  - Claim
+  - ExtractionRun
+  - ValidationResult
+  - GraphVersion
+  SystemProvenanceObject:
+  - ForecastingModel
+  - TimeSeriesFoundationModel
+  - SystemComponent
+  - CovariateFrame
+  - ForecastDistribution
+  - ModelRelease
+  - ModelEvaluation
+  - ModelDeployment
+relationDefinitions:
+  ISSUED_BY:
+    semantics: The subject was formally issued or decided by the object.
+    deterministic: true
+  PUBLISHED_BY:
+    semantics: The subject was published by the object.
+    deterministic: true
+  REPORTS:
+    semantics: The subject reports or contains the object observation/entity.
+    deterministic: true
+  HAS_OBSERVATION:
+    semantics: An indicator has an observation.
+    deterministic: true
+  REVISES:
+    semantics: The subject observation updates but does not delete a previous vintage.
+    deterministic: true
+  SUPERSEDES:
+    semantics: The subject replaces all or part of the object for a stated valid period.
+    deterministic: true
+  VALID_DURING:
+    semantics: Temporal validity relation.
+    deterministic: true
+  APPLIES_TO:
+    semantics: A rule or policy applies to a jurisdiction, product, code or transaction under stated conditions.
+    deterministic: false
+  REQUIRES:
+    semantics: The subject requires the object under documented conditions.
+    deterministic: true
+  PROHIBITS:
+    semantics: The subject prohibits the object under documented conditions.
+    deterministic: true
+  SUPPORTED_BY:
+    semantics: The subject has provenance evidence in the object.
+    deterministic: true
+  CONTRADICTS:
+    semantics: Two claims or observations conflict under the same scope/time.
+    deterministic: false
+  CONFIRMS:
+    semantics: The subject is a market or evidence signal consistent with the object interpretation.
+    deterministic: false
+  CONTRIBUTES_TO:
+    semantics: The subject conditionally contributes to the object state; not sufficient by itself.
+    deterministic: false
+  CONDITIONED_BY:
+    semantics: The interpretation depends on the object context.
+    deterministic: false
+  CONFIRMED_BY:
+    semantics: An interpretation receives supporting evidence from the object.
+    deterministic: false
+  CONTRADICTED_BY:
+    semantics: An interpretation is weakened by the object.
+    deterministic: false
+  MAY_INCREASE:
+    semantics: Conditional directional association toward increased risk/state.
+    deterministic: false
+  MAY_DECREASE:
+    semantics: Conditional directional association toward decreased risk/state.
+    deterministic: false
+  AFFECTS:
+    semantics: The subject is relevant to the object outcome, direction may be context-dependent.
+    deterministic: false
+  MITIGATES:
+    semantics: The subject can reduce the object risk when eligibility and execution conditions are met.
+    deterministic: false
+  ELIGIBLE_FOR:
+    semantics: The subject can be evaluated for the object; final eligibility requires deterministic rules.
+    deterministic: false
+  TRIGGERS_REASSESSMENT_OF:
+    semantics: A validated change requests recalculation of the object.
+    deterministic: true
+  GENERATED_FROM:
+    semantics: The subject artifact is computationally or procedurally generated from the object; not used for policy-announcement
+      events.
+    deterministic: true
+  DERIVED_FROM:
+    semantics: The subject is computationally derived from the object.
+    deterministic: true
+  REPORTED_BY:
+    semantics: The subject real-world event was reported by the object; the object is not asserted to have caused
+      or issued it.
+    deterministic: true
+  ANNOUNCES:
+    semantics: The subject event publicly announces the object policy, program or arrangement.
+    deterministic: true
+  ENACTS:
+    semantics: The subject event formally enacts the object legal or policy instrument.
+    deterministic: true
+  ACTIVATES:
+    semantics: The subject effective-date event starts an operative phase of the object regulation or policy.
+    deterministic: true
+  ISSUES_RULE:
+    semantics: The subject event formally issues the object regulatory rule.
+    deterministic: true
+  DOCUMENTS:
+    semantics: The subject publication/event documents or details the object arrangement without necessarily replacing
+      it.
+    deterministic: true
+  UPDATES:
+    semantics: The subject changes or refines part of the object while preserving prior history.
+    deterministic: true
+  ELABORATES:
+    semantics: The subject adds detail to the object and does not imply replacement.
+    deterministic: true
+  INDICATES:
+    semantics: The subject observation is evidence of the object risk/state; it is not asserted to cause it.
+    deterministic: false
+  CONCERNS:
+    semantics: The subject concerns the object jurisdiction or domain without asserting legal applicability.
+    deterministic: true
+  SUPPORTS_TRANSACTION_TYPE:
+    semantics: The subject program can support the object transaction type; applicant eligibility remains separately
+      evaluated.
+    deterministic: false
+  MUST_CONFORM_TO:
+    semantics: The subject document must conform to applicable terms in the object under stated transaction conditions.
+    deterministic: false
+  CONDITIONALLY_REQUIRES:
+    semantics: The subject requires the object only when the stated condition is satisfied.
+    deterministic: false
+  PRODUCES:
+    semantics: The subject system component produces the object data artifact.
+    deterministic: true
+  CONSUMES:
+    semantics: The subject system component/model consumes the object data artifact.
+    deterministic: true
+  GENERATES:
+    semantics: The subject model generates the object forecast artifact; it does not generate economic risk.
+    deterministic: true
+  HAS_RISK_ASSESSMENT:
+    semantics: The subject DealTwin contains or references the object deal-specific risk assessment.
+    deterministic: true
+timeModel:
+  eventTime: When the real-world event occurred
+  releasedAt: When information was officially released
+  observedAt: When a value was measured
+  validFrom: Start of real-world validity
+  validTo: End of real-world validity
+  recordedAt: When stored in this graph
+  accessedAt: When source was accessed
+  revisionRule: Observations are append-only; a revision uses REVISES and never overwrites the earlier vintage.
+confidenceModel:
+  confirmed: Official direct evidence and unambiguous mapping
+  probable: Strong evidence but one unresolved mapping/condition
+  possible: Plausible relation requiring review
+  conflicting: Substantive evidence conflict
+  abstained: Insufficient evidence or unacceptable ambiguity
+  deprecated: Retained for history but no longer preferred
+  superseded: Replaced by a later valid fact or rule
+neo4jMapping:
+  baseLabel: GraphNode
+  nodeLabels:
+  - Entity
+  - Event
+  - Observation
+  - Evidence
+  - Feature
+  - SignalTemplate
+  idProperty: id
+  relationStorage: Direct typed relationships with relationId, evidenceIds and temporal properties
+  nestedFields: Serialized as JSON strings where Neo4j property values cannot contain nested maps.
+chronos2Integration:
+  component: KG2TS Context Compiler
+  rule: Natural-language claims are never injected directly. Validated graph paths are materialized as timestamped
+    numerical/categorical covariates.
+  knownFutureRule: Only schedules, holidays, regulation effective dates and deal dates may be known-future covariates;
+    future macro values are prohibited.
+  targets:
+  - USD/KRW log return
+  - USD/KRW realized volatility
+  - deal-specific threshold exceedance after DealTwin projection
+  guardrails:
+  - Compare with random walk, EWMA/GARCH and moving-block bootstrap
+  - Calibrate quantiles
+  - Abstain on severe conflict or distribution shift
+  - No automatic hedge execution
+relationEndpointContracts:
+  GENERATES:
+    fromTypes:
+    - TimeSeriesFoundationModel
+    toTypes:
+    - ForecastDistribution
+  PRODUCES:
+    fromTypes:
+    - SystemComponent
+    toTypes:
+    - CovariateFrame
+  CONSUMES:
+    fromTypes:
+    - TimeSeriesFoundationModel
+    toTypes:
+    - CovariateFrame
+  HAS_RISK_ASSESSMENT:
+    fromTypes:
+    - SystemComponent
+    toTypes:
+    - RiskAssessment
+  ISSUED_BY:
+    fromKinds:
+    - Event
+    - FinancialProduct
+    - HedgeInstrument
+    toTypes:
+    - CentralBank
+    - GovernmentAgency
+    - RegulatoryAuthority
+    - CustomsAuthority
+    - Insurer
+    note: v0.4 widened the subject to insurance and financing products. An insurance policy is formally issued
+      by its insurer in the same sense a decision is issued by a central bank; the object is still not asserted
+      to have caused any market outcome.
+  REPORTED_BY:
+    fromKinds:
+    - Event
+    toTypes:
+    - InternationalOrganization
+    - GovernmentAgency
+    - CentralBank
+  HAS_OBSERVATION:
+    fromTypes:
+    - EconomicIndicator
+    - PolicyRate
+    - ExchangeRate
+    - MarketIndex
+    - Yield
+    - CommodityPrice
+    toKinds:
+    - Observation
+  SUPPORTED_BY:
+    toKinds:
+    - Evidence
+layerSeparation:
+  domainHistoryRegistry: 05_event_registry.jsonl
+  systemProvenanceRegistry: 19_system_provenance_registry.jsonl
+  systemEventsExcludedFrom:
+  - historicalDomainTimeline
+  - riskPropagation
+  - signalFeed
+  - ChronosCovariates

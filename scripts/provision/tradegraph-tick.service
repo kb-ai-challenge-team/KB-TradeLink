@@ -1,0 +1,20 @@
+# /etc/systemd/system/tradegraph-tick.service
+# 공식 관측을 사건으로 커밋하고 영향 거래를 재계산한다.
+# 중복은 contentHash 로 걸러지므로 자주 돌아도 안전하다.
+
+[Unit]
+Description=TradeGraph harness tick (official observations -> deal recompute)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ec2-user
+Group=ec2-user
+WorkingDirectory=/home/ec2-user/app
+ExecStart=/usr/bin/env corepack pnpm run tradegraph:tick
+TimeoutStartSec=600
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=tradegraph-tick

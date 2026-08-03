@@ -1,0 +1,78 @@
+{
+  "kind": "goldset",
+  "title": "지식그래프 Ablation — 그래프가 사건의 영향을 설명하는가",
+  "generatedAt": "2026-07-31T16:59:38.761Z",
+  "inputs": [
+    {
+      "label": "Base Graph",
+      "value": "v0.2.0 (data/tradegraph/base-v0.2)"
+    },
+    {
+      "label": "사건 원점",
+      "value": "25건 (사전 60일·사후 10일 확보)"
+    },
+    {
+      "label": "그래프 신호 확보",
+      "value": "19건 (유사사건 2건 이상)"
+    },
+    {
+      "label": "급등 기준",
+      "value": "사후/사전 변동성 배수 > 0.87 (표본 중앙값)"
+    }
+  ],
+  "metrics": [
+    {
+      "label": "A. 그래프(유사사건+신규성) AUROC",
+      "origins": 19,
+      "pinball": null,
+      "crps": null,
+      "coverage": 0.7444444444444445,
+      "mae": null
+    },
+    {
+      "label": "A. 공정 대조군(직전 변동성) AUROC",
+      "origins": 19,
+      "pinball": null,
+      "crps": null,
+      "coverage": 0.7777777777777778,
+      "mae": null
+    },
+    {
+      "label": "B. 유사사건 조건부 분포",
+      "origins": 16,
+      "pinball": 0.007498531201648601,
+      "crps": null,
+      "coverage": 0.4375,
+      "mae": null
+    },
+    {
+      "label": "B. 무조건부 분포",
+      "origins": 16,
+      "pinball": 0.005615400255649375,
+      "crps": null,
+      "coverage": 0.625,
+      "mae": null
+    }
+  ],
+  "comparisons": [],
+  "claims": [
+    {
+      "id": "analog-early-warning",
+      "question": "그래프(유사사건+신규성)가 변동성 급등의 조기경보가 되는가?",
+      "verdict": "undetermined",
+      "detail": "그래프 AUROC 0.744 · 공정 대조군 0.778 (대조군 원값 0.222 의 부호를 뒤집은 값) · 무작위보다는 낫지만 공정 대조군을 이기지 못했습니다.",
+      "appliedAs": "조기경보 기여를 주장하지 않습니다. 구간 확대·보류 판정 용도로만 남겨둡니다."
+    },
+    {
+      "id": "analog-distribution",
+      "question": "유사사건 조건부 분포가 무조건부 분포보다 나은가?",
+      "verdict": "refuted",
+      "detail": "유사사건 Pinball 0.00750 / Coverage 0.44 · 무조건부 Pinball 0.00562 / Coverage 0.63 · 악화 33.5%",
+      "appliedAs": "앙상블 분포 가중치 0 (normalizeWeights). 계산은 남기되 분포에 기여시키지 않습니다."
+    }
+  ],
+  "limits": [
+    "원점 25건 규모에서는 어떤 결론도 신뢰구간이 넓습니다. 이 측정의 목적은 결론을 내는 게 아니라 측정 경로를 만드는 것입니다.",
+    "B 항목은 짝지은 유의성 검정을 하지 않았습니다. 개선/악화 폭만 보고 우위를 주장하지 않습니다."
+  ]
+}

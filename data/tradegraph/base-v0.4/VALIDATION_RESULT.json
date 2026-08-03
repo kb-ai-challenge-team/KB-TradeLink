@@ -1,0 +1,12 @@
+{
+  "criticalErrors": [],
+  "warnings": [],
+  "counts": {
+    "entities": 108,
+    "events": 253,
+    "observations": 232,
+    "relations": 2634,
+    "evidence": 237,
+    "systemProvenanceEvents": 1
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "deal": "HJC-CN-2026-508",
+  "direction": "import",
+  "package": "HJC-CN-2026-508_package.zip",
+  "documents": [
+    "01_import_purchase_contract.pdf",
+    "02_letter_of_credit.pdf",
+    "03_commercial_invoice.pdf",
+    "04_bill_of_lading.pdf"
+  ],
+  "intake": {
+    "companyName": "HANJIN CHEMTECH CO., LTD.",
+    "direction": "import",
+    "country": "China",
+    "counterpartyName": "SHANGHAI SHENGDA RESIN CO., LTD.",
+    "currency": "CNY",
+    "amount": "3240000",
+    "paymentMethod": "LC_SIGHT",
+    "shipDate": "2026-07-20",
+    "paymentDate": "2026-08-10",
+    "hsCode": "3907300000"
+  },
+  "contract": {
+    "docType": "CONTRACT",
+    "fields": {
+      "contract_no": "HJC-CN-2026-508",
+      "contract_date": "2026-06-02",
+      "seller": "SHANGHAI SHENGDA RESIN CO., LTD.",
+      "buyer": "HANJIN CHEMTECH CO., LTD.",
+      "amount": "3,240,000.00",
+      "currency": "CNY",
+      "incoterms": "CFR",
+      "shipment_date": "2026-07-20",
+      "port_of_loading": "SHANGHAI, CHINA",
+      "port_of_discharge": "BUSAN, KOREA",
+      "payment_terms": "IRREVOCABLE L/C AT SIGHT"
+    }
+  },
+  "expectedDiscrepancies": []
+}

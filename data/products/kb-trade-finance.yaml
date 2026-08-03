@@ -1,0 +1,219 @@
+# KB국민은행 무역금융·외화금융 후보
+#
+# ⚠️ 조건·한도·가격은 공개 안내 기반 설계 예시다. 실제 적용은 KB 심사에서 확정된다.
+
+products:
+  - product_id: KB_EXPORT_BILL_PURCHASE
+    product_name: 수출환어음 매입
+    provider: KB국민은행
+    category: trade_finance
+    stage: post_shipment
+    is_illustrative: true
+    effective_from: 2026-01-01
+    final_authority: KB 심사
+    evidence_refs: [kb_trade_01, kb_trade_02]
+    summary: 선적 후 결제일까지의 자금 공백을 줄이기 위해 수출환어음을 매입해 조기 현금화합니다.
+    gates:
+      - gate_id: ELIG.KB_BILL.DIRECTION
+        description: 수출 거래일 것
+        field: deal.direction
+        op: eq
+        value: export
+        required: 수출
+      - gate_id: ELIG.KB_BILL.PAYMENT_METHOD
+        description: 환어음 발행이 가능한 결제방식
+        field: deal.paymentMethod
+        op: in
+        value: [LC_SIGHT, LC_USANCE, DA, DP]
+        required: L/C · D/A · D/P
+      - gate_id: ELIG.KB_BILL.AFTER_SHIPMENT
+        description: 선적 후 단계일 것
+        field: ctx.stage
+        op: in
+        value: [post_shipment, fx]
+        required: 선적 후
+      - gate_id: ELIG.KB_BILL.TENOR_MAX
+        description: 어음기간 1년 이내
+        field: deal.tenorDays
+        op: lte
+        value: 365
+        required: 365일 이내
+    soft_conditions:
+      - condition_id: SOFT.KB_BILL.CLEAN_DOCS
+        description: L/C 조건 일치 서류
+        field: ctx.criticalDiscrepancyCount
+        op: eq
+        value: 0
+        unmet_message: Critical 문서 불일치를 먼저 해소해야 매입이 가능합니다
+      - condition_id: SOFT.KB_BILL.CREDIT_LINE
+        description: 매입 한도 보유
+        field: ctx.hasPurchaseLimit
+        op: eq
+        value: true
+        unmet_message: 매입 한도 신규 설정 또는 증액 상담이 필요합니다
+    scoring:
+      funding_gap_reduction: 0.45
+      risk_reduction: 0.15
+      cost_efficiency: 0.20
+      processing_speed: 0.15
+      document_readiness: 0.05
+    action:
+      expected_effect: 결제일까지의 자금 공백 단축
+      cost_note: 매입이율·환가료·수수료는 신용등급과 기간에 따라 결정됩니다
+      required_documents: [신용장 원본, 수출환어음, 상업송장, 선하증권, 포장명세서]
+      application_channel: KB 영업점 / 기업뱅킹
+      expected_steps: [서류 제시, 하자 점검, 매입 실행, 만기 대금 회수]
+
+  - product_id: KB_TRADE_FINANCE_LOAN
+    product_name: 무역금융(생산·원자재 자금)
+    provider: KB국민은행
+    category: trade_finance
+    stage: pre_shipment
+    is_illustrative: true
+    effective_from: 2026-01-01
+    final_authority: KB 심사
+    evidence_refs: [kb_trade_03]
+    summary: 수출계약을 근거로 선적 전 원자재 구매·생산 자금을 지원합니다.
+    gates:
+      - gate_id: ELIG.KB_TF.DIRECTION
+        description: 수출 거래일 것
+        field: deal.direction
+        op: eq
+        value: export
+        required: 수출
+      - gate_id: ELIG.KB_TF.BEFORE_SHIPMENT
+        description: 선적 전 단계일 것
+        field: ctx.stage
+        op: eq
+        value: pre_shipment
+        required: 선적 전
+    soft_conditions:
+      - condition_id: SOFT.KB_TF.EXPORT_RECORD
+        description: 수출실적 또는 계약 근거
+        field: ctx.exportRecordYears
+        op: gte
+        value: 1
+        unmet_message: 수출실적 또는 확정 계약서가 필요합니다
+    scoring:
+      funding_gap_reduction: 0.45
+      risk_reduction: 0.10
+      cost_efficiency: 0.25
+      processing_speed: 0.10
+      document_readiness: 0.10
+    action:
+      expected_effect: 선적 전 운전자금 확보
+      cost_note: 대출금리는 신용등급·기간에 따라 결정됩니다
+      required_documents: [수출계약서 또는 L/C, 사업자등록증, 재무제표]
+      application_channel: KB 영업점 / 기업뱅킹
+      expected_steps: [상담, 한도 심사, 약정, 실행]
+
+  - product_id: KB_IMPORT_LC
+    product_name: 수입신용장 개설
+    provider: KB국민은행
+    category: trade_finance
+    stage: import
+    is_illustrative: true
+    effective_from: 2026-01-01
+    final_authority: KB 심사
+    evidence_refs: [kb_trade_04]
+    summary: 수입대금 지급을 은행이 확약해 거래처와의 신뢰를 확보합니다.
+    gates:
+      - gate_id: ELIG.KB_ILC.DIRECTION
+        description: 수입 거래일 것
+        field: deal.direction
+        op: eq
+        value: import
+        required: 수입
+    soft_conditions:
+      - condition_id: SOFT.KB_ILC.LIMIT
+        description: 개설 한도
+        field: ctx.hasImportLcLimit
+        op: eq
+        value: true
+        unmet_message: 신용장 개설 한도 설정이 필요합니다
+    scoring:
+      funding_gap_reduction: 0.25
+      risk_reduction: 0.35
+      cost_efficiency: 0.20
+      processing_speed: 0.10
+      document_readiness: 0.10
+    action:
+      expected_effect: 수입대금 지급 확약
+      cost_note: 개설수수료·인수수수료가 발생합니다
+      required_documents: [수입계약서, 사업자등록증, 재무제표]
+      application_channel: KB 영업점 / 기업뱅킹
+      expected_steps: [한도 심사, 개설 신청, 신용장 발행]
+
+  - product_id: KB_PAYMENT_USANCE
+    product_name: Payment Usance (수입대금 결제유예)
+    provider: KB국민은행
+    category: trade_finance
+    stage: import
+    is_illustrative: true
+    effective_from: 2026-01-01
+    final_authority: KB 심사
+    evidence_refs: [kb_trade_04]
+    summary: 수입대금 결제를 일정 기간 유예해 운전자금 부담을 분산합니다.
+    gates:
+      - gate_id: ELIG.KB_PU.DIRECTION
+        description: 수입 거래일 것
+        field: deal.direction
+        op: eq
+        value: import
+        required: 수입
+      - gate_id: ELIG.KB_PU.PAYMENT_METHOD
+        description: 신용장 기반 거래
+        field: deal.paymentMethod
+        op: in
+        value: [LC_SIGHT, LC_USANCE]
+        required: 신용장 거래
+    soft_conditions: []
+    scoring:
+      funding_gap_reduction: 0.45
+      risk_reduction: 0.10
+      cost_efficiency: 0.25
+      processing_speed: 0.10
+      document_readiness: 0.10
+    action:
+      expected_effect: 수입대금 결제 시점 분산
+      cost_note: 유예기간에 대한 이자·수수료가 발생합니다
+      required_documents: [수입신용장, 선적서류]
+      application_channel: KB 영업점
+      expected_steps: [신청, 심사, 유예 약정]
+
+  - product_id: KB_FX_LOAN
+    product_name: 외화대출
+    provider: KB국민은행
+    category: fx_loan
+    stage: pre_shipment
+    is_illustrative: true
+    effective_from: 2026-01-01
+    final_authority: KB 심사
+    evidence_refs: [kb_trade_05]
+    summary: 외화 수입대금·원자재 결제를 외화로 조달해 환전 단계를 줄입니다.
+    gates:
+      - gate_id: ELIG.KB_FXL.CURRENCY
+        description: 지원 통화
+        field: deal.currency
+        op: in
+        value: [USD, EUR, JPY, CNY]
+        required: USD · EUR · JPY · CNY
+      - gate_id: ELIG.KB_FXL.PURPOSE
+        description: 실수요 목적일 것
+        field: ctx.hasRealDemand
+        op: eq
+        value: true
+        required: 실수요 증빙
+    soft_conditions: []
+    scoring:
+      funding_gap_reduction: 0.30
+      risk_reduction: 0.20
+      cost_efficiency: 0.30
+      processing_speed: 0.10
+      document_readiness: 0.10
+    action:
+      expected_effect: 환전 단계 축소
+      cost_note: 외화 대출금리와 환리스크를 함께 고려해야 합니다
+      required_documents: [수입계약서 또는 실수요 증빙, 재무제표]
+      application_channel: KB 영업점
+      expected_steps: [상담, 실수요 확인, 심사, 실행]

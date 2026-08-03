@@ -1,0 +1,14 @@
+{
+  "version": "initial-v1",
+  "description": "백테스트 전 초기 가중치입니다. 최적값이나 인과계수로 해석하지 않습니다.",
+  "weights": {
+    "ontology": 0.22,
+    "graphPath": 0.18,
+    "regime": 0.17,
+    "policy": 0.13,
+    "semantic": 0.10,
+    "entity": 0.07,
+    "temporal": 0.06,
+    "evidence": 0.07
+  }
+}

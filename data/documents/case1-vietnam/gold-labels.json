@@ -1,0 +1,82 @@
+{
+  "case": "case1-vietnam",
+  "label": "① 베트남 K-뷰티 수출 — L/C Usance · 불일치를 심어둔 케이스",
+  "intent": "규칙 엔진이 Critical 2 · High 1 · Medium 1 을 실제로 찾아내는지 검증한다.",
+  "fields": {
+    "CONTRACT": {
+      "contract_no": "KBG-VN-2026-081",
+      "contract_date": "2026-07-10",
+      "amount": "250,000.00",
+      "currency": "USD",
+      "incoterms": "FOB",
+      "shipment_date": "2026-09-28",
+      "port_of_loading": "BUSAN, KOREA",
+      "port_of_discharge": "HAIPHONG, VIETNAM"
+    },
+    "LETTER_OF_CREDIT": {
+      "lc_number": "M04D1J1S26090001",
+      "issuing_bank": "VIETCOMBANK, HANOI",
+      "applicant": "HANOI BEAUTY TRADING JSC",
+      "beneficiary": "K-BEAUTY GLOBAL CO., LTD.",
+      "amount": "250,000.00",
+      "currency": "USD",
+      "tolerance": "05/05",
+      "expiry_date": "261010",
+      "latest_shipment_date": "260918",
+      "presentation_period": "21",
+      "incoterms": "FOB",
+      "port_of_loading": "BUSAN, KOREA",
+      "port_of_discharge": "HAIPHONG, VIETNAM",
+      "partial_shipment": "PROHIBITED",
+      "transshipment": "PROHIBITED"
+    },
+    "COMMERCIAL_INVOICE": {
+      "invoice_no": "KBG-INV-2609-014",
+      "invoice_date": "2026-09-21",
+      "seller": "K-BEAUTY GLOBAL CO., LTD.",
+      "buyer": "HANOI BEAUTY TRADING JSC",
+      "amount": "250,000.00",
+      "currency": "USD",
+      "incoterms": "CIF",
+      "quantity": "20,000",
+      "unit_price": "12.50"
+    },
+    "BILL_OF_LADING": {
+      "bl_number": "SNKO2609E00417",
+      "shipped_on_board_date": "2026-09-20",
+      "shipper": "K-BEAUTY GLOBAL CO., LTD.",
+      "consignee": "TO THE ORDER OF VIETCOMBANK, HANOI",
+      "port_of_loading": "BUSAN, KOREA",
+      "port_of_discharge": "HAIPHONG, VIETNAM",
+      "vessel": "SUNNY STAR V.2609E"
+    }
+  },
+  "expectedDiscrepancies": [
+    {
+      "ruleId": "DOC.CRIT.SHIPMENT_AFTER_LATEST",
+      "severity": "critical",
+      "note": "B/L 2026-09-20 > L/C 44C 260918"
+    },
+    {
+      "ruleId": "DOC.CRIT.EXPIRY_PASSED",
+      "severity": "critical",
+      "note": "제시기한 2026-10-11 > L/C expiry 2026-10-10"
+    },
+    {
+      "ruleId": "DOC.CRIT.MISSING_REQUIRED_DOC",
+      "severity": "critical",
+      "note": "L/C 46A 요구서류 중 포장명세서 미제시",
+      "llmOnly": true
+    },
+    {
+      "ruleId": "DOC.HIGH.INCOTERMS_MISMATCH",
+      "severity": "high",
+      "note": "Invoice CIF vs L/C FOB"
+    },
+    {
+      "ruleId": "DOC.MED.ADDRESS_MISMATCH",
+      "severity": "medium",
+      "note": "수익자 주소 표기 차이 (Gangnam-gu 생략)"
+    }
+  ]
+}

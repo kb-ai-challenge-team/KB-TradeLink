@@ -1,0 +1,110 @@
+{
+  "version": "0.4.0",
+  "generatedAt": "2026-08-01T21:00:00+09:00",
+  "coverage": {
+    "start": "2021-01-01T00:00:00+09:00",
+    "end": "2026-07-31T23:59:59+09:00"
+  },
+  "counts": {
+    "sources": 22,
+    "entities": 108,
+    "historicalDomainEvents": 253,
+    "systemProvenanceEvents": 1,
+    "observations": 232,
+    "relations": 2634,
+    "evidence": 237,
+    "features": 29,
+    "signalTemplates": 9
+  },
+  "eventsByYear": {
+    "2021": 39,
+    "2022": 54,
+    "2023": 44,
+    "2024": 46,
+    "2025": 47,
+    "2026": 23
+  },
+  "eventsByType": {
+    "IndicatorRelease": 196,
+    "CentralBankDecision": 34,
+    "TariffPolicy": 5,
+    "ExportControlRule": 3,
+    "LogisticsDisruption": 3,
+    "RegulationEffective": 2,
+    "MarketObservationEvent": 2,
+    "TradeNegotiationOutcome": 2,
+    "TradePolicyEffective": 1,
+    "SanctionsPolicyEvent": 1,
+    "TradePolicyEnacted": 1,
+    "LogisticsRiskAssessment": 1,
+    "MarketStressEpisode": 1,
+    "SupportProgram": 1
+  },
+  "systemEventsByType": {
+    "ModelRelease": 1
+  },
+  "relationsByType": {
+    "SUPPORTED_BY": 1691,
+    "REPORTS": 233,
+    "HAS_OBSERVATION": 232,
+    "REPORTED_BY": 199,
+    "AFFECTS": 94,
+    "ISSUED_BY": 54,
+    "CONTRIBUTES_TO": 36,
+    "PUBLISHED_BY": 18,
+    "MITIGATES": 10,
+    "USES_CURRENCY": 9,
+    "APPLIES_TO": 8,
+    "CONCERNS": 7,
+    "MAY_INCREASE": 5,
+    "DERIVED_FROM": 4,
+    "REQUIRES": 3,
+    "ACTIVATES": 3,
+    "UPDATES": 3,
+    "INDICATES": 3,
+    "ANNOUNCES": 3,
+    "MAY_DECREASE": 3,
+    "HAS_PAYMENT_TERM": 2,
+    "CONFIRMS": 2,
+    "SUPERSEDES": 1,
+    "SUPPORTS_TRANSACTION_TYPE": 1,
+    "MUST_CONFORM_TO": 1,
+    "CONDITIONALLY_REQUIRES": 1,
+    "ENACTS": 1,
+    "ISSUES_RULE": 1,
+    "DOCUMENTS": 1,
+    "ELABORATES": 1,
+    "PRODUCES": 1,
+    "CONSUMES": 1,
+    "GENERATES": 1,
+    "HAS_RISK_ASSESSMENT": 1
+  },
+  "evidenceByTier": {
+    "0": 1,
+    "1": 233,
+    "2": 3
+  },
+  "coverageMetrics": {
+    "entityEvidenceCoverage": 1.0,
+    "eventEvidenceCoverage": 1.0,
+    "observationEvidenceCoverage": 1.0,
+    "relationEvidenceCoverage": 1.0,
+    "eventsWithTwoOrMoreEvidence": 0.011858,
+    "eventsWithTemporalField": 1.0,
+    "isolatedEntityRatio": 0.027778
+  },
+  "validation": {
+    "criticalErrors": 0,
+    "warnings": 1,
+    "shaclSyntaxParse": "PASS",
+    "semanticAudit": "PASS"
+  },
+  "isolatedEntityIds": [
+    "ENT-ACT-AMAZONSCI",
+    "ENT-IND-KRCPI",
+    "ENT-RISK-FRAUDRISK"
+  ],
+  "semanticRelations": 943,
+  "evidenceRelations": 1691,
+  "maxSemanticDegree": 200
+}

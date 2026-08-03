@@ -1,0 +1,88 @@
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix tg: <https://tradelink.kb-ai.example/ontology/> .
+
+# v0.2: domain history and system provenance are separate layers.
+
+tg:EntityShape a sh:NodeShape ;
+  sh:targetClass tg:Entity ;
+  sh:property [ sh:path tg:entityId ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
+  sh:property [ sh:path tg:entityType ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
+  sh:property [ sh:path tg:canonicalName ; sh:minCount 1 ; sh:datatype xsd:string ] ;
+  sh:property [ sh:path tg:evidenceId ; sh:minCount 1 ; sh:datatype xsd:string ] .
+
+tg:EventShape a sh:NodeShape ;
+  sh:targetClass tg:Event ;
+  sh:property [ sh:path tg:eventId ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
+  sh:or (
+    [ sh:property [ sh:path tg:eventTime ; sh:minCount 1 ; sh:datatype xsd:dateTime ] ]
+    [ sh:property [ sh:path tg:releasedAt ; sh:minCount 1 ; sh:datatype xsd:dateTime ] ]
+  ) ;
+  sh:property [ sh:path tg:evidenceId ; sh:minCount 1 ; sh:datatype xsd:string ] ;
+  sh:sparql [
+    a sh:SPARQLConstraint ;
+    sh:message "Technology/model releases are not historical domain events." ;
+    sh:select """
+      SELECT $this WHERE {
+        $this tg:eventType ?t .
+        FILTER (?t IN ("TechnologyRelease", "ModelRelease", "ModelDeployment"))
+      }
+    """
+  ] .
+
+tg:SystemProvenanceEventShape a sh:NodeShape ;
+  sh:targetClass tg:SystemProvenanceEvent ;
+  sh:property [ sh:path tg:systemEventId ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
+  sh:property [ sh:path tg:eligibleForHistoricalDomainTimeline ; sh:hasValue false ] ;
+  sh:property [ sh:path tg:eligibleForRiskPropagation ; sh:hasValue false ] ;
+  sh:property [ sh:path tg:eligibleForSignalFeed ; sh:hasValue false ] ;
+  sh:property [ sh:path tg:eligibleForChronosCovariate ; sh:hasValue false ] .
+
+tg:ObservationShape a sh:NodeShape ;
+  sh:targetClass tg:Observation ;
+  sh:property [ sh:path tg:observationId ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
+  sh:property [ sh:path tg:indicatorId ; sh:minCount 1 ; sh:datatype xsd:string ] ;
+  sh:property [ sh:path tg:releasedAt ; sh:minCount 1 ; sh:datatype xsd:dateTime ] ;
+  sh:property [ sh:path tg:evidenceId ; sh:minCount 1 ; sh:datatype xsd:string ] .
+
+tg:RevisionObservationShape a sh:NodeShape ;
+  sh:targetClass tg:RevisionObservation ;
+  sh:property [ sh:path tg:revisesObservationId ; sh:minCount 1 ; sh:datatype xsd:string ] .
+
+tg:RelationAssertionShape a sh:NodeShape ;
+  sh:targetClass tg:RelationAssertion ;
+  sh:property [ sh:path tg:relationId ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
+  sh:property [ sh:path tg:fromId ; sh:minCount 1 ; sh:datatype xsd:string ] ;
+  sh:property [ sh:path tg:relationType ; sh:minCount 1 ; sh:datatype xsd:string ] ;
+  sh:property [ sh:path tg:toId ; sh:minCount 1 ; sh:datatype xsd:string ] ;
+  sh:property [ sh:path tg:evidenceId ; sh:minCount 1 ; sh:datatype xsd:string ] .
+
+tg:TemporalValidityShape a sh:NodeShape ;
+  sh:targetSubjectsOf tg:validFrom ;
+  sh:sparql [
+    a sh:SPARQLConstraint ;
+    sh:message "validTo must not be earlier than validFrom." ;
+    sh:select """
+      SELECT $this WHERE {
+        $this tg:validFrom ?from ; tg:validTo ?to .
+        FILTER (?to < ?from)
+      }
+    """
+  ] .
+
+tg:NoFutureActualCovariateShape a sh:NodeShape ;
+  sh:targetClass tg:Feature ;
+  sh:sparql [
+    a sh:SPARQLConstraint ;
+    sh:message "Future macro actual values cannot be marked knownInFuture." ;
+    sh:select """
+      SELECT $this WHERE {
+        $this tg:knownInFuture true ; tg:featureCategory "future_macro_actual" .
+      }
+    """
+  ] .
+
+tg:HardBlockShape a sh:NodeShape ;
+  sh:targetClass tg:HardBlock ;
+  sh:property [ sh:path tg:evidenceId ; sh:minCount 1 ] ;
+  sh:property [ sh:path tg:checkType ; sh:hasValue "deterministic" ] .

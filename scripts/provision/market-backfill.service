@@ -1,0 +1,19 @@
+# /etc/systemd/system/market-backfill.service
+# 관련 시계열(UST2Y·VIX) 일일 적재. 하네스 tick 의 입력이다.
+
+[Unit]
+Description=TradeLink market series backfill (UST2Y, VIX)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ec2-user
+Group=ec2-user
+WorkingDirectory=/home/ec2-user/app
+ExecStart=/usr/bin/env corepack pnpm run market:backfill
+TimeoutStartSec=600
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=market-backfill

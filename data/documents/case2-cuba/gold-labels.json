@@ -1,0 +1,38 @@
+{
+  "case": "case2-cuba",
+  "label": "② 쿠바 수출 — O/A · 신용장이 없는 케이스",
+  "intent": "신용장이 없으면 L/C 기준 규칙 9종은 적용되지 않는다. 남은 규칙에서도 불일치 0건 — 이 거래가 멈추는 이유는 서류가 아니라 OFAC 제재다.",
+  "fields": {
+    "CONTRACT": {
+      "contract_no": "HBC-CU-2026-042",
+      "contract_date": "2026-07-21",
+      "amount": "120,000.00",
+      "currency": "USD",
+      "incoterms": "CFR",
+      "shipment_date": "2026-08-30",
+      "port_of_loading": "BUSAN, KOREA",
+      "port_of_discharge": "HAVANA, CUBA"
+    },
+    "COMMERCIAL_INVOICE": {
+      "invoice_no": "HBC-INV-2608-007",
+      "invoice_date": "2026-08-31",
+      "seller": "HANBIT COSMETIC CO., LTD.",
+      "buyer": "AEROCARIBBEAN AIRLINES",
+      "amount": "120,000.00",
+      "currency": "USD",
+      "incoterms": "CFR",
+      "quantity": "24,000",
+      "unit_price": "5.00"
+    },
+    "BILL_OF_LADING": {
+      "bl_number": "HJCU2608W00251",
+      "shipped_on_board_date": "2026-08-28",
+      "shipper": "HANBIT COSMETIC CO., LTD.",
+      "consignee": "AEROCARIBBEAN AIRLINES",
+      "port_of_loading": "BUSAN, KOREA",
+      "port_of_discharge": "HAVANA, CUBA",
+      "vessel": "CARIBE TRADER V.2608W"
+    }
+  },
+  "expectedDiscrepancies": []
+}

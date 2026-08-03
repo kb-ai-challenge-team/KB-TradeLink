@@ -1,0 +1,77 @@
+# Chronos-2 예측 서비스 — 앱과 같은 EC2 박스에 동거한다.
+#
+# 동거이므로 두 가지를 반드시 지킨다.
+#  1. 127.0.0.1 로만 바인딩한다. 8100 은 절대 보안그룹에 열지 않는다.
+#     같은 박스라 루프백으로 충분하고, 열면 인증 없는 추론 엔드포인트가 공개된다.
+#  2. 메모리 상한과 OOM 우선순위를 건다. 앱 빌드가 1.4GB 를 쓰는 순간이 있어서,
+#     상한이 없으면 커널이 더 큰 쪽(=모델)을 먼저 죽인다.
+#
+# 설치: deploy/install.sh 가 이 파일을 /etc/systemd/system/ 로 복사한다.
+
+[Unit]
+Description=TradeGraph Chronos-2 Forecast Service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=chronos
+Group=chronos
+WorkingDirectory=/opt/chronos-forecast
+
+Environment=CHRONOS_PROVIDER=local
+Environment=CHRONOS_MODEL_ID=amazon/chronos-2
+# revision 을 고정한다. 모델이 갱신돼 발표 중 숫자가 달라지는 사고를 막는다.
+Environment=CHRONOS_MODEL_REVISION=29ec3766d36d6f73f0696f85560a422f50e8498c
+Environment=CHRONOS_DEVICE=cpu
+# 사전 다운로드가 끝난 뒤 true 로 둔다. 네트워크가 끊겨도 뜬다.
+Environment=CHRONOS_LOCAL_FILES_ONLY=true
+Environment=CHRONOS_CACHE_DIR=/var/lib/chronos/hf-cache
+# 서버는 min(설정값, 실제 길이) 로 자른다. 클라이언트가 504 영업일을 보내므로
+# 여기는 상한만 열어두면 된다 (모델 최대치는 8192).
+Environment=CHRONOS_CONTEXT_LENGTH=2048
+Environment=CHRONOS_BATCH_SIZE=16
+# 2 vCPU 박스에서 동시 추론을 허용하면 앱 응답이 같이 느려진다. 직렬화한다.
+Environment=CHRONOS_MAX_CONCURRENCY=1
+# torch 가 vCPU 수보다 많은 스레드를 띄우면 Node 앱이 굶는다.
+Environment=OMP_NUM_THREADS=2
+Environment=MKL_NUM_THREADS=2
+Environment=TOKENIZERS_PARALLELISM=false
+# ProtectSystem=strict 로 /opt 가 읽기전용이다. __pycache__ 쓰기를 시도하면 죽는다.
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=PYTHONUNBUFFERED=1
+
+ExecStart=/opt/chronos-forecast/.venv/bin/uvicorn \
+    tradegraph_forecast.app:app \
+    --host 127.0.0.1 \
+    --port 8100 \
+    --workers 1
+
+# 첫 호출이 느린 건 lazy 로딩 때문이다. 유닛이 active 로 올라가기 전에
+# 실제 추론을 한 번 돌려서, 사용자의 첫 요청이 warm 경로를 타게 한다.
+ExecStartPost=/opt/chronos-forecast/.venv/bin/python /opt/chronos-forecast/deploy/warmup.py
+
+# 모델 상주분(~0.5GB) + torch 런타임 + 활성화를 기준으로 잡은 상한.
+MemoryHigh=2500M
+MemoryMax=3G
+# 앱 빌드보다 낮은 우선순위로 죽도록. 음수일수록 덜 죽는다.
+OOMScoreAdjust=-500
+
+Restart=always
+RestartSec=5
+# 모델 로딩 + 워밍업까지 넉넉히
+TimeoutStartSec=600
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=chronos-forecast
+
+# 최소권한
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/chronos
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,12 @@
+# 공표가 영업일 단위라 하루 한 번이면 된다. 미국 장 마감 이후(KST 아침)로 잡는다.
+
+[Unit]
+Description=TradeLink market series backfill daily
+
+[Timer]
+OnCalendar=*-*-* 08:30:00 Asia/Seoul
+Persistent=true
+Unit=market-backfill.service
+
+[Install]
+WantedBy=timers.target

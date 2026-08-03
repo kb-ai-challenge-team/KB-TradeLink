@@ -1,0 +1,14 @@
+# 시장 관측은 영업일 단위 공표라 30분이면 충분하다.
+# 5분으로 당겨도 중복 해시에 걸려 아무 일도 일어나지 않는다 — 낭비만 는다.
+
+[Unit]
+Description=TradeGraph harness tick every 30 minutes
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=30min
+Persistent=true
+Unit=tradegraph-tick.service
+
+[Install]
+WantedBy=timers.target

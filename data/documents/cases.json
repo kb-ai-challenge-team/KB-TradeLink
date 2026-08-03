@@ -1,0 +1,98 @@
+{
+  "generatedAt": "2026-07-31T08:24:42.174Z",
+  "cases": [
+    {
+      "id": "case1-vietnam",
+      "label": "① 베트남 K-뷰티 수출 — L/C Usance · 불일치를 심어둔 케이스",
+      "intent": "규칙 엔진이 Critical 2 · High 1 · Medium 1 을 실제로 찾아내는지 검증한다.",
+      "dates": {
+        "contractDate": "2026-07-10",
+        "latestShipmentDate": "2026-09-18",
+        "lcExpiryDate": "2026-10-10",
+        "expectedPaymentDate": "2026-12-19"
+      },
+      "documents": [
+        {
+          "file": "01_export_contract.pdf",
+          "docType": "CONTRACT",
+          "label": "수출계약서"
+        },
+        {
+          "file": "02_letter_of_credit.pdf",
+          "docType": "LETTER_OF_CREDIT",
+          "label": "신용장 (MT700)"
+        },
+        {
+          "file": "03_commercial_invoice.pdf",
+          "docType": "COMMERCIAL_INVOICE",
+          "label": "상업송장"
+        },
+        {
+          "file": "04_bill_of_lading.pdf",
+          "docType": "BILL_OF_LADING",
+          "label": "선하증권"
+        }
+      ]
+    },
+    {
+      "id": "case2-cuba",
+      "label": "② 쿠바 수출 — O/A · 신용장이 없는 케이스",
+      "intent": "신용장이 없으면 L/C 기준 규칙 9종은 적용되지 않는다. 남은 규칙에서도 불일치 0건 — 이 거래가 멈추는 이유는 서류가 아니라 OFAC 제재다.",
+      "dates": {
+        "contractDate": "2026-07-21",
+        "latestShipmentDate": "2026-08-30",
+        "expectedPaymentDate": "2026-10-27"
+      },
+      "documents": [
+        {
+          "file": "01_export_contract.pdf",
+          "docType": "CONTRACT",
+          "label": "수출계약서"
+        },
+        {
+          "file": "02_commercial_invoice.pdf",
+          "docType": "COMMERCIAL_INVOICE",
+          "label": "상업송장"
+        },
+        {
+          "file": "03_bill_of_lading.pdf",
+          "docType": "BILL_OF_LADING",
+          "label": "선하증권"
+        }
+      ]
+    },
+    {
+      "id": "case3-indonesia",
+      "label": "③ 인도네시아 기계 수출 — L/C Sight · 전 조건 일치",
+      "intent": "심어둔 오류가 없다. 규칙 12종을 전부 돌려도 불일치 0건이어야 한다 — 케이스 1 의 탐지가 '항상 뭔가를 잡는 척'이 아님을 보이는 반증 케이스다.",
+      "dates": {
+        "contractDate": "2026-07-16",
+        "latestShipmentDate": "2026-10-04",
+        "lcExpiryDate": "2026-10-27",
+        "expectedPaymentDate": "2026-10-12"
+      },
+      "documents": [
+        {
+          "file": "01_export_contract.pdf",
+          "docType": "CONTRACT",
+          "label": "수출계약서"
+        },
+        {
+          "file": "02_letter_of_credit.pdf",
+          "docType": "LETTER_OF_CREDIT",
+          "label": "신용장 (MT700)"
+        },
+        {
+          "file": "03_commercial_invoice.pdf",
+          "docType": "COMMERCIAL_INVOICE",
+          "label": "상업송장"
+        },
+        {
+          "file": "04_bill_of_lading.pdf",
+          "docType": "BILL_OF_LADING",
+          "label": "선하증권"
+        }
+      ]
+    }
+  ]
+}

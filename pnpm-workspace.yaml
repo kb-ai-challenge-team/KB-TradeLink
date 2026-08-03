@@ -1,0 +1,6 @@
+# pnpm 11+ 는 빌드 스크립트 허용 목록을 여기서 읽는다 (package.json 의 pnpm 필드는 무시됨).
+# workerd 는 Cloudflare 레이어 제거로 더 이상 필요 없다.
+allowBuilds:
+  esbuild: true
+  sharp: true
+  unrs-resolver: true

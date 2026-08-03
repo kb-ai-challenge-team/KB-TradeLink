@@ -1,0 +1,43 @@
+{
+  "deal": "HSP-VN-2026-114",
+  "package": "HSP-VN-2026-114_package.zip",
+  "documents": [
+    "01_export_contract.pdf",
+    "02_letter_of_credit.pdf",
+    "03_commercial_invoice.pdf",
+    "04_bill_of_lading.pdf"
+  ],
+  "contract": {
+    "docType": "CONTRACT",
+    "fields": {
+      "contract_no": "HSP-VN-2026-114",
+      "contract_date": "2026-08-05",
+      "seller": "HANSOL PRECISION IND. CO., LTD.",
+      "buyer": "SAIGON EV PARTS JSC",
+      "amount": "780,000.00",
+      "currency": "USD",
+      "incoterms": "CIF",
+      "shipment_date": "2026-11-20",
+      "port_of_loading": "INCHEON, KOREA",
+      "port_of_discharge": "HO CHI MINH, VIETNAM",
+      "payment_terms": "IRREVOCABLE L/C AT SIGHT"
+    }
+  },
+  "expectedDiscrepancies": [
+    {
+      "ruleId": "DOC.CRIT.AMOUNT_MISMATCH",
+      "severity": "critical",
+      "note": "Invoice 794,950 > L/C 780,000 · 39A 00/00"
+    },
+    {
+      "ruleId": "DOC.HIGH.PORT_MISMATCH",
+      "severity": "high",
+      "note": "B/L 양륙항 HAIPHONG vs L/C 44F HO CHI MINH"
+    },
+    {
+      "ruleId": "DOC.LOW.FORMAT_VARIANCE",
+      "severity": "low",
+      "note": "Invoice 05-NOV-2026 vs B/L 2026-11-05 — 의미는 같다"
+    }
+  ]
+}

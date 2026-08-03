@@ -1,0 +1,55 @@
+{
+  "case": "case3-indonesia",
+  "label": "③ 인도네시아 기계 수출 — L/C Sight · 전 조건 일치",
+  "intent": "심어둔 오류가 없다. 규칙 12종을 전부 돌려도 불일치 0건이어야 한다 — 케이스 1 의 탐지가 '항상 뭔가를 잡는 척'이 아님을 보이는 반증 케이스다.",
+  "fields": {
+    "CONTRACT": {
+      "contract_no": "DSP-ID-2026-207",
+      "contract_date": "2026-07-16",
+      "amount": "430,000.00",
+      "currency": "USD",
+      "incoterms": "CIF",
+      "shipment_date": "2026-10-04",
+      "port_of_loading": "BUSAN, KOREA",
+      "port_of_discharge": "TANJUNG PRIOK, INDONESIA"
+    },
+    "LETTER_OF_CREDIT": {
+      "lc_number": "IDMD26100000431",
+      "issuing_bank": "BANK MANDIRI, JAKARTA",
+      "applicant": "PT SURYA MANUFAKTUR INDONESIA",
+      "beneficiary": "DAESUNG PRECISION CO., LTD.",
+      "amount": "430,000.00",
+      "currency": "USD",
+      "tolerance": "05/05",
+      "expiry_date": "261027",
+      "latest_shipment_date": "261004",
+      "presentation_period": "15",
+      "incoterms": "CIF",
+      "port_of_loading": "BUSAN, KOREA",
+      "port_of_discharge": "TANJUNG PRIOK, INDONESIA",
+      "partial_shipment": "PROHIBITED",
+      "transshipment": "PROHIBITED"
+    },
+    "COMMERCIAL_INVOICE": {
+      "invoice_no": "DSP-INV-2610-031",
+      "invoice_date": "2026-10-05",
+      "seller": "DAESUNG PRECISION CO., LTD.",
+      "buyer": "PT SURYA MANUFAKTUR INDONESIA",
+      "amount": "430,000.00",
+      "currency": "USD",
+      "incoterms": "CIF",
+      "quantity": "2",
+      "unit_price": "215,000.00"
+    },
+    "BILL_OF_LADING": {
+      "bl_number": "HMMU2610S00112",
+      "shipped_on_board_date": "2026-10-02",
+      "shipper": "DAESUNG PRECISION CO., LTD.",
+      "consignee": "TO THE ORDER OF BANK MANDIRI, JAKARTA",
+      "port_of_loading": "BUSAN, KOREA",
+      "port_of_discharge": "TANJUNG PRIOK, INDONESIA",
+      "vessel": "SURYA EXPRESS V.2610S"
+    }
+  },
+  "expectedDiscrepancies": []
+}

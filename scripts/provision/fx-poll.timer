@@ -1,0 +1,14 @@
+# /etc/systemd/system/fx-poll.timer — 5분 주기 (MARKET_INFO 3 req/sec 제한과 무관하게 여유)
+
+[Unit]
+Description=TradeLink FX rate poll every 5 minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+# 재부팅으로 놓친 실행을 한 번은 따라잡는다
+Persistent=true
+Unit=fx-poll.service
+
+[Install]
+WantedBy=timers.target

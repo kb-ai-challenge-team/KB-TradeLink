@@ -1,0 +1,61 @@
+{
+  "deal": "SJG-JP-2026-207",
+  "direction": "import",
+  "package": "SJG-JP-2026-207_package.zip",
+  "documents": [
+    "01_import_purchase_contract.pdf",
+    "02_letter_of_credit.pdf",
+    "03_commercial_invoice.pdf",
+    "04_bill_of_lading.pdf"
+  ],
+  "intake": {
+    "companyName": "SEJUNG GLOBAL CO., LTD.",
+    "direction": "import",
+    "country": "Japan",
+    "counterpartyName": "KANAZAWA BIOCOSME CO., LTD.",
+    "currency": "JPY",
+    "amount": "68400000",
+    "paymentMethod": "LC_USANCE",
+    "shipDate": "2026-07-26",
+    "paymentDate": "2026-10-24",
+    "hsCode": "3304991000"
+  },
+  "contract": {
+    "docType": "CONTRACT",
+    "fields": {
+      "contract_no": "SJG-JP-2026-207",
+      "contract_date": "2026-06-18",
+      "seller": "KANAZAWA BIOCOSME CO., LTD.",
+      "buyer": "SEJUNG GLOBAL CO., LTD.",
+      "amount": "68,400,000.00",
+      "currency": "JPY",
+      "incoterms": "CIF",
+      "shipment_date": "2026-07-26",
+      "port_of_loading": "TOKYO, JAPAN",
+      "port_of_discharge": "BUSAN, KOREA",
+      "payment_terms": "IRREVOCABLE L/C 90 DAYS USANCE FROM B/L DATE"
+    }
+  },
+  "expectedDiscrepancies": [
+    {
+      "ruleId": "DOC.CRIT.SHIPMENT_AFTER_LATEST",
+      "severity": "critical",
+      "note": "B/L 본선적재 2026-07-31 > L/C 44C 2026-07-26 (5일) — 조건변경 초안이 함께 생성된다"
+    },
+    {
+      "ruleId": "DOC.HIGH.INCOTERMS_MISMATCH",
+      "severity": "high",
+      "note": "Invoice CIF vs L/C 45A CFR — 개설 신청 오류. 부보 주체와 금액 구성이 달라진다"
+    },
+    {
+      "ruleId": "DOC.MED.ADDRESS_MISMATCH",
+      "severity": "medium",
+      "note": "L/C 59 에만 우편번호 541-0041 — 같은 법인, 다른 표기"
+    },
+    {
+      "ruleId": "DOC.LOW.FORMAT_VARIANCE",
+      "severity": "low",
+      "note": "Invoice 31-JUL-2026 vs B/L 2026-07-31 — 의미는 같다"
+    }
+  ]
+}

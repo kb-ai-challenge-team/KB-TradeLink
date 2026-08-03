@@ -1,0 +1,12 @@
+# 언어 통계는 "이 저장소가 무슨 코드로 쓰였는가"를 답해야 한다.
+#
+# 지식그래프 레지스트리와 공공데이터 CSV 는 코드가 아니라 데이터다.
+# 그대로 두면 1.7MB 짜리 Neo4j seed(.cypher) 가 전체의 46% 를 차지해
+# 저장소가 첫 화면에서 "Cypher 프로젝트"로 보인다.
+data/tradegraph/**   -linguist-detectable
+data/fixtures/**     -linguist-detectable
+
+# 스크린샷·로고는 diff 로 볼 것이 없다.
+docs/screenshots/*.png  binary
+public/*.png            binary
+assets/fonts/*.ttf      binary

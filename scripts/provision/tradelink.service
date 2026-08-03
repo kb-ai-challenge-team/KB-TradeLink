@@ -1,0 +1,37 @@
+# /etc/systemd/system/tradelink.service
+#
+# output:"standalone" 이라 `next start` 가 아니라 server.js 를 직접 띄운다.
+# WorkingDirectory 가 standalone 인 이유: 인계 PDF 가 Pretendard 폰트를
+# process.cwd()/assets/fonts 에서 읽는다. deploy.sh 가 그리로 복사한다.
+#
+# StandardOutput 을 append: 로 두면 디렉터리가 없을 때 209/STDOUT 로
+# 크래시 루프한다 (README 배포 함정 #6). journald 로 보낸다.
+
+[Unit]
+Description=KB TradeLink (Next.js standalone)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=ec2-user
+Group=ec2-user
+WorkingDirectory=/home/ec2-user/app/.next/standalone
+
+Environment=NODE_ENV=production
+Environment=PORT=3000
+Environment=HOSTNAME=127.0.0.1
+
+# systemd 의 EnvironmentFile 파서는 dotenv 와 규칙이 다르다(따옴표·공백 처리).
+# bash 로 그대로 source 해서 배포 스크립트가 읽는 값과 완전히 같게 만든다.
+ExecStart=/bin/bash -c 'set -a; . /home/ec2-user/app/.env; set +a; exec /usr/bin/node server.js'
+
+Restart=always
+RestartSec=3
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=tradelink
+
+[Install]
+WantedBy=multi-user.target

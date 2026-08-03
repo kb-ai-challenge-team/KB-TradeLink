@@ -1,0 +1,170 @@
+# 한국무역보험공사(K-SURE) 보험·보증 후보
+#
+# ⚠️ 조건은 공개 상품 안내를 바탕으로 한 **설계 예시**다 (is_illustrative: true).
+#    실제 인수조건·요율·한도는 K-SURE 인수심사에서 확정된다.
+#
+# 게이트는 표현식이 아니라 구조화된 연산자로 쓴다 — 파서 없이 결정적으로 평가되고,
+# 실패한 게이트가 그대로 "배제 사유"가 되어 사용자에게 설명된다.
+
+products:
+  - product_id: KSURE_ST_EXPORT_INS
+    product_name: 단기수출보험(선적후)
+    provider: 한국무역보험공사
+    category: insurance
+    stage: post_shipment
+    is_illustrative: true
+    effective_from: 2026-01-01
+    final_authority: K-SURE 인수심사
+    evidence_refs: [ksure_st_ins_01, ksure_st_ins_02]
+    summary: 수입자의 신용위험·비상위험으로 대금을 회수하지 못할 가능성을 보완합니다.
+    gates:
+      - gate_id: ELIG.KSURE_ST.DIRECTION
+        description: 수출 거래일 것
+        field: deal.direction
+        op: eq
+        value: export
+        required: 수출
+      - gate_id: ELIG.KSURE_ST.TENOR_MAX
+        description: 결제기간 2년 이내
+        field: deal.tenorDays
+        op: lte
+        value: 730
+        required: 730일 이내
+      - gate_id: ELIG.KSURE_ST.PAYMENT_METHOD
+        description: 지원 결제방식
+        field: deal.paymentMethod
+        op: in
+        value: [LC_SIGHT, LC_USANCE, DA, DP, OA]
+        required: L/C · D/A · D/P · O/A
+      - gate_id: ELIG.KSURE_ST.COUNTRY_ALLOWED
+        description: 인수제한 국가 제외
+        field: deal.destinationCountry
+        op: not_in
+        value: [KP, IR, SY, CU]
+        required: 인수제한 국가 아님
+    soft_conditions:
+      - condition_id: SOFT.KSURE_ST.BUYER_CREDIT
+        description: 수입자 신용조사 결과
+        field: ctx.counterpartyCreditGrade
+        op: exists
+        unmet_message: 수입자 신용조사가 필요합니다 (K-SURE 온라인 신청)
+      - condition_id: SOFT.KSURE_ST.SHIPPING_DOCS
+        description: 선적서류 확정
+        field: ctx.documentTypes
+        op: contains
+        value: BILL_OF_LADING
+        unmet_message: 최종 선적서류 확인 후 청약할 수 있습니다
+    scoring:
+      risk_reduction: 0.45
+      funding_gap_reduction: 0.15
+      cost_efficiency: 0.20
+      processing_speed: 0.10
+      document_readiness: 0.10
+    action:
+      expected_effect: 미회수 위험 방어
+      cost_note: 보험료는 국가·수입자 신용등급·결제기간에 따라 산정됩니다
+      required_documents:
+        - 수출계약서 또는 신용장 사본
+        - 상업송장
+        - 선하증권
+        - 수입자 정보(상호·주소·사업자번호)
+      application_channel: K-SURE 온라인 (K-Sight 연계)
+      deadline_rule: 선적일로부터 30일 이내 청약
+      expected_steps: [수입자 신용조사, 청약, 인수심사, 보험증권 발급]
+
+  - product_id: KSURE_PRE_SHIPMENT_GUARANTEE
+    product_name: 수출신용보증(선적전)
+    provider: 한국무역보험공사
+    category: guarantee
+    stage: pre_shipment
+    is_illustrative: true
+    effective_from: 2026-01-01
+    final_authority: K-SURE 인수심사
+    evidence_refs: [ksure_pre_gtee_01]
+    summary: 선적 전 원자재·생산 자금을 은행에서 조달할 때 보증서를 제공해 한도를 보완합니다.
+    gates:
+      - gate_id: ELIG.KSURE_PRE.DIRECTION
+        description: 수출 거래일 것
+        field: deal.direction
+        op: eq
+        value: export
+        required: 수출
+      - gate_id: ELIG.KSURE_PRE.BEFORE_SHIPMENT
+        description: 선적 전 단계일 것
+        field: ctx.stage
+        op: eq
+        value: pre_shipment
+        required: 선적 전
+      - gate_id: ELIG.KSURE_PRE.COMPANY_SIZE
+        description: 중소·중견기업
+        field: deal.companySize
+        op: in
+        value: [small, medium]
+        required: 중소·중견기업
+    soft_conditions:
+      - condition_id: SOFT.KSURE_PRE.EXPORT_RECORD
+        description: 수출실적 확인
+        field: ctx.exportRecordYears
+        op: gte
+        value: 1
+        unmet_message: 최근 수출실적 자료가 필요합니다
+    scoring:
+      funding_gap_reduction: 0.40
+      risk_reduction: 0.20
+      cost_efficiency: 0.20
+      processing_speed: 0.10
+      document_readiness: 0.10
+    action:
+      expected_effect: 선적 전 자금 조달 한도 보완
+      cost_note: 보증료는 기업 신용등급·보증금액에 따라 산정됩니다
+      required_documents: [수출계약서, 최근 수출실적 증빙, 재무제표]
+      application_channel: K-SURE 온라인 → 은행 대출 연계
+      expected_steps: [보증신청, 심사, 보증서 발급, 은행 대출 실행]
+
+  - product_id: KSURE_FX_INSURANCE
+    product_name: 환변동보험
+    provider: 한국무역보험공사
+    category: fx_hedge
+    stage: fx
+    is_illustrative: true
+    effective_from: 2026-01-01
+    final_authority: K-SURE 인수심사
+    evidence_refs: [ksure_fx_ins_01, fx_guide_01]
+    summary: 환율 하락 시 손실을 보전하는 대신 상승 시 이익을 환수하는 구조로 원화 현금흐름을 고정합니다.
+    gates:
+      - gate_id: ELIG.KSURE_FX.HAS_EXPOSURE
+        description: 순노출이 존재할 것
+        field: ctx.netExposureUsd
+        op: gt
+        value: 0
+        required: 순노출 > 0
+      - gate_id: ELIG.KSURE_FX.CURRENCY
+        description: 지원 통화
+        field: deal.currency
+        op: in
+        value: [USD, EUR, JPY]
+        required: USD · EUR · JPY
+      - gate_id: ELIG.KSURE_FX.COMPANY_SIZE
+        description: 중소·중견기업
+        field: deal.companySize
+        op: in
+        value: [small, medium]
+        required: 중소·중견기업
+    soft_conditions:
+      - condition_id: SOFT.KSURE_FX.SETTLEMENT_PROOF
+        description: 결제일 확정
+        field: deal.expectedPaymentDate
+        op: exists
+        unmet_message: 예상 결제일이 확정되어야 청약할 수 있습니다
+    scoring:
+      risk_reduction: 0.40
+      cost_efficiency: 0.30
+      funding_gap_reduction: 0.05
+      processing_speed: 0.15
+      document_readiness: 0.10
+    action:
+      expected_effect: 원화 기준 현금흐름 고정
+      cost_note: 보험료는 통화·기간·보장환율에 따라 산정됩니다. 환율 상승 시 이익금 환수가 발생합니다
+      required_documents: [수출계약서 또는 L/C, 결제일 증빙]
+      application_channel: K-SURE 온라인
+      expected_steps: [청약, 보장환율 확정, 만기 정산]
