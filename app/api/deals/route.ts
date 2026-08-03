@@ -7,7 +7,7 @@ import {
   type StepEmitter,
 } from "@/lib/agent/progress";
 import { buildTwinFromIntake, type DealIntake } from "@/lib/deal/intake";
-import { recomputeTwin } from "@/lib/deal/recompute";
+import { persistRecommendationRunIfAny, recomputeTwin } from "@/lib/deal/recompute";
 import { createDeal, listDeals, recordAudit, saveDeal, saveDocuments } from "@/lib/deal/repository";
 import { mergeDocumentsIntoTwin } from "@/lib/documents/merge";
 import type { Discrepancy, PaymentMethod, TradeDocument } from "@/lib/models/deal-twin";
@@ -159,6 +159,7 @@ export async function POST(req: Request) {
       const result = await recomputeTwin(merged, { onStep: emit });
       emit({ key: "save", status: "running" });
       analyzed = await saveDeal(result.twin, record.lockToken);
+      await persistRecommendationRunIfAny(analyzed.dealId, analyzed.twin, result.recommendationRun);
       if (documents.length > 0) {
         await saveDocuments(analyzed.dealId, documents);
         await recordAudit(analyzed.dealId, {

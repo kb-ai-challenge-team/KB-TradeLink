@@ -39,6 +39,7 @@ interface HedgeResponse {
   horizonDays: number;
   exposure: {
     currency: string;
+    direction: "export" | "import";
     grossReceivable: number;
     grossPayable: number;
     naturalHedge: number;
@@ -64,8 +65,12 @@ function num(v: number): string {
   return (v / 1_000_000).toLocaleString("ko-KR", { maximumFractionDigits: 1 });
 }
 
-function usd(v: number): string {
-  return `$${Math.round(v).toLocaleString("en-US")}`;
+/**
+ * 외화 금액. 통화기호를 고정하면 JPY·CNY 거래에 달러 기호가 붙는다.
+ * 기호 대신 ISO 코드를 뒤에 붙여 어떤 통화인지 항상 드러낸다.
+ */
+function fx(v: number, currency: string): string {
+  return `${Math.round(v).toLocaleString("en-US")} ${currency}`;
 }
 
 async function fetchHedge(dealId: string, ratio?: number): Promise<HedgeResponse> {
@@ -124,6 +129,9 @@ export function HedgeLab({ dealId }: { dealId: string }) {
    */
   const chart = useMemo(() => {
     if (!data?.grid.length) return null;
+    // 서버 값은 "좋을수록 큰" 부호다. 수입은 되돌려 지급액으로 그린다 —
+    // 축이 음수로 내려가면 읽는 사람이 부호부터 해석해야 한다.
+    const sg = data.exposure.direction === "import" ? -1 : 1;
     const W = 640;
     const H = 360;
     const L = 52;
@@ -131,7 +139,7 @@ export function HedgeLab({ dealId }: { dealId: string }) {
     const T = 16;
     const B = 320;
 
-    const all = data.grid.flatMap((g) => [g.krwP05, g.krwP95, g.cvarKrw]);
+    const all = data.grid.flatMap((g) => [sg * g.krwP05, sg * g.krwP95, sg * g.cvarKrw]);
     const rawMin = Math.min(...all);
     const rawMax = Math.max(...all);
     const pad = (rawMax - rawMin) * 0.08 || 1;
@@ -141,10 +149,10 @@ export function HedgeLab({ dealId }: { dealId: string }) {
     const x = (i: number) => L + (i / (data.grid.length - 1)) * (W - L - R);
     const y = (v: number) => B - ((v - min) / (max - min || 1)) * (B - T);
 
-    const upper = data.grid.map((g, i) => `${x(i).toFixed(1)},${y(g.krwP95).toFixed(1)}`);
+    const upper = data.grid.map((g, i) => `${x(i).toFixed(1)},${y(sg * g.krwP95).toFixed(1)}`);
     const lower = [...data.grid]
       .reverse()
-      .map((g, i) => `${x(data.grid.length - 1 - i).toFixed(1)},${y(g.krwP05).toFixed(1)}`);
+      .map((g, i) => `${x(data.grid.length - 1 - i).toFixed(1)},${y(sg * g.krwP05).toFixed(1)}`);
 
     return {
       W,
@@ -154,8 +162,8 @@ export function HedgeLab({ dealId }: { dealId: string }) {
       T,
       B,
       band: `M${upper.join(" L")} L${lower.join(" L")} Z`,
-      median: `M${data.grid.map((g, i) => `${x(i).toFixed(1)},${y(g.krwP50).toFixed(1)}`).join(" L")}`,
-      cvar: `M${data.grid.map((g, i) => `${x(i).toFixed(1)},${y(g.cvarKrw).toFixed(1)}`).join(" L")}`,
+      median: `M${data.grid.map((g, i) => `${x(i).toFixed(1)},${y(sg * g.krwP50).toFixed(1)}`).join(" L")}`,
+      cvar: `M${data.grid.map((g, i) => `${x(i).toFixed(1)},${y(sg * g.cvarKrw).toFixed(1)}`).join(" L")}`,
       markerX: L + (ratio ?? 0) * (W - L - R),
       yTicks: [0, 0.25, 0.5, 0.75, 1].map((t) => {
         const value = max - (max - min) * t;
@@ -201,26 +209,43 @@ export function HedgeLab({ dealId }: { dealId: string }) {
   const isSelected = (r: number) => ratio !== null && Math.abs(ratio - r) < 0.001;
   const col = (s: Scenario) => (s.id === "base" ? "reco" : "");
 
+  /**
+   * 방향에 따른 표시 규약.
+   *
+   * 서버 값은 "좋을수록 큰" 부호로 통일돼 있다(수입은 지급액의 음수).
+   * 화면에서는 부호를 되돌려 수입자에게 "지급액"으로 보여준다 —
+   * 수입 거래에 "원화 수취 −95.7백만원"이 뜨면 읽는 사람이 부호부터 풀어야 한다.
+   */
+  const isImport = e.direction === "import";
+  const sg = isImport ? -1 : 1;
+  const flowWord = isImport ? "지급" : "수취";
+  /** 구간은 부호를 되돌리면 순서가 뒤집히므로 항상 작은 값부터 쓴다 */
+  const range = (lo: number, hi: number, f: (v: number) => string) =>
+    `${f(Math.min(sg * lo, sg * hi))} ~ ${f(Math.max(sg * lo, sg * hi))}`;
+
   return (
     <div className="hedge-lab">
       {/* 노출 장부 — 시뮬레이션보다 먼저 보여준다 */}
       <section className="card exposure-eq" aria-label="노출 산출">
         <div>
-          <span className="k">기대 수취</span>
-          <strong>{usd(e.grossReceivable)}</strong>
+          <span className="k">기대 {flowWord}</span>
+          <strong>{fx(isImport ? e.grossPayable : e.grossReceivable, e.currency)}</strong>
           <small>결제방식별 이행확률 반영</small>
         </div>
         <span className="op" aria-hidden="true">−</span>
         <div>
           <span className="k">자연헤지 상계</span>
-          <strong>{usd(e.naturalHedge)}</strong>
-          <small>동일 통화 지급 · 만기 차이 {Math.round(e.maturityMismatchDays)}일</small>
+          <strong>{fx(e.naturalHedge, e.currency)}</strong>
+          <small>
+            동일 통화 {isImport ? "수취" : "지급"} · 만기 차이{" "}
+            {Math.round(e.maturityMismatchDays)}일
+          </small>
         </div>
         <span className="op" aria-hidden="true">=</span>
         <div className="net">
           <span className="k">순노출</span>
           <Cite ids={["FX-SPOT"]} label="순노출 산출 근거">
-            <strong>{usd(e.netExposure)}</strong>
+            <strong>{fx(e.netExposure, e.currency)}</strong>
           </Cite>
           <small>
             {e.currency} · {data.horizonDays}일
@@ -239,7 +264,11 @@ export function HedgeLab({ dealId }: { dealId: string }) {
       <section className="card">
         <div className="card-head">
           <h3>대안 비교</h3>
-          <span className="foot-note">모든 값은 90일 후 원화 수취 기준 · 단위 백만원</span>
+          {/* 수입은 지급액이라 작을수록 유리하다 — %는 방향과 무관하게 개선폭이다 */}
+          <span className="foot-note">
+            모든 값은 {data.horizonDays}일 후 원화 {flowWord} 기준 · 단위 백만원
+            {isImport ? " · 작을수록 유리" : ""} · %는 미헤지 대비 개선폭
+          </span>
         </div>
         <div className="table-scroll">
           <table className="scenario-table">
@@ -265,10 +294,10 @@ export function HedgeLab({ dealId }: { dealId: string }) {
                 ))}
               </tr>
               <tr>
-                <td>원화 수취 구간 (90%)</td>
+                <td>원화 {flowWord} 구간 (90%)</td>
                 {data.scenarios.map((s) => (
                   <td key={s.id} className={col(s)}>
-                    {num(s.krwP05)} ~ {num(s.krwP95)}
+                    {range(s.krwP05, s.krwP95, num)}
                   </td>
                 ))}
               </tr>
@@ -276,7 +305,7 @@ export function HedgeLab({ dealId }: { dealId: string }) {
                 <td>CVaR (최악 5% 평균)</td>
                 {data.scenarios.map((s) => (
                   <td key={s.id} className={col(s)}>
-                    {num(s.cvarKrw)}
+                    {num(sg * s.cvarKrw)}
                     {s.id !== "unhedged" ? (
                       <em className={s.cvarImprovement >= 0 ? "" : "down"}>
                         {s.cvarImprovement >= 0 ? "+" : ""}
@@ -336,17 +365,15 @@ export function HedgeLab({ dealId }: { dealId: string }) {
       <section className="card">
         <div className="curve-head">
           <div>
-            <h3>헤지비율에 따른 원화 수취 구간</h3>
-            <p className="foot-note">가로축 헤지비율 · 세로축 원화 수취(백만원)</p>
+            <h3>헤지비율에 따른 원화 {flowWord} 구간</h3>
+            <p className="foot-note">가로축 헤지비율 · 세로축 원화 {flowWord}(백만원)</p>
           </div>
           {custom ? (
             <div className="curve-readout">
               <strong>{(custom.hedgeRatio * 100).toFixed(0)}%</strong>
-              <span>
-                {won(custom.krwP05)} ~ {won(custom.krwP95)}
-              </span>
+              <span>{range(custom.krwP05, custom.krwP95, won)}</span>
               <small>
-                CVaR {won(custom.cvarKrw)} · 비용 {won(custom.costKrw)}
+                CVaR {won(sg * custom.cvarKrw)} · 비용 {won(custom.costKrw)}
               </small>
             </div>
           ) : null}
@@ -358,7 +385,7 @@ export function HedgeLab({ dealId }: { dealId: string }) {
               viewBox={`0 0 ${chart.W} ${chart.H}`}
               className="curve-svg"
               role="img"
-              aria-label="헤지비율별 원화 수취 구간"
+              aria-label={`헤지비율별 원화 ${flowWord} 구간`}
             >
               {chart.yTicks.map((t) => (
                 <g key={t.value}>
@@ -437,8 +464,9 @@ export function HedgeLab({ dealId }: { dealId: string }) {
           <thead>
             <tr>
               <th>시나리오</th>
-              <th className="num">원화 수취</th>
-              <th className="num">미헤지 대비</th>
+              <th className="num">원화 {flowWord}</th>
+              {/* 값이 아니라 효과다 — 수입은 지급 절감분이라 부호를 되돌리지 않는다 */}
+              <th className="num">미헤지 대비 (+유리)</th>
             </tr>
           </thead>
           <tbody>
@@ -448,7 +476,7 @@ export function HedgeLab({ dealId }: { dealId: string }) {
                   <strong>{s.label}</strong>
                   <small>{s.description}</small>
                 </td>
-                <td className="num">{won(s.krw)}</td>
+                <td className="num">{won(sg * s.krw)}</td>
                 <td className={`num ${s.deltaVsUnhedged >= 0 ? "up" : "down"}`}>
                   {s.deltaVsUnhedged >= 0 ? "+" : ""}
                   {won(s.deltaVsUnhedged)}

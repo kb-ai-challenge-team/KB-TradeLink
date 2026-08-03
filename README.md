@@ -20,7 +20,7 @@
 |---|---|---|
 | **서류** | 4종을 사람이 눈으로 대조 | 결정적 규칙 12종이 교차검증하고 원문 좌표에 하이라이트 |
 | **환위험** | "환율이 떨어지면 어쩌지" | 순노출을 산출해 헤지 4안을 CVaR로 비교 (환율을 예측하지 않습니다) |
-| **금융** | 은행·K-SURE·정부지원을 각각 문의 | 상품 13종을 규칙으로 판정해 적격 후보와 배제 사유를 함께 |
+| **금융** | 은행·K-SURE·정부지원을 각각 문의 | 상품 26종을 에이전트가 원문 근거로 판정해 적격·배제·보류를 사유와 함께 |
 
 화면의 모든 숫자는 클릭하면 출처·기준시각·계산식이 열립니다.
 
@@ -84,9 +84,22 @@ bbox는 서버가 계산합니다. LLM에는 단어 인덱스만 고르게 하�
 
 <img src="docs/screenshots/05-finance.png" alt="금융 추천 화면" width="880" />
 
-상품 13종(KB 무역금융 · K-SURE 보험 · 환헤지 · 정책자금)의 적격성은 결정적 규칙이 판정하고 모델은 설명만 보조합니다. 게이트는 표현식 문자열 대신 `{field, op, value}` 구조라 파서도 `eval`도 필요 없습니다. 실패한 게이트가 그대로 배제 사유가 됩니다.
+상품 카탈로그 26종(KB 무역금융 · 외화지급보증 · 공급망금융 · K-SURE 보험 · 환헤지 · 정책자금)을 하이브리드 검색으로 리콜하고, 카테고리별 스크리닝 에이전트가 상품 안내 원문을 읽어 적격·배제·보류를 판정합니다. 순위는 리드 에이전트가 후보별 시뮬레이션 결과로 매깁니다.
 
-값이 비어 있는 필드는 게이트에서 막습니다. 정보가 없어서 통과시키는 것은 금융에서 가장 위험한 기본값입니다. 배제된 후보도 사유와 함께 펼쳐 볼 수 있고, 랭킹 근거(`score_breakdown`)는 전부 노출합니다.
+```
+DealTwin → ① 하드블록(결정적, 걸리면 상품 제시 없음) → ② 리콜(벡터+전문 RRF)
+        → ③ 스크리닝 에이전트(카테고리별 병렬, 3진 판정) → 검증기
+        → ④ 후보별 시뮬레이션(카테고리별 어댑터 4종) → ⑤ 리드(순위·축별 기여)
+        → ⑥ 고정 저장(dealId + twinVersion, 재계산은 명시적 트리거만)
+```
+
+모델은 `{requirement, dealValue, met, citeKey}` 구조로만 답합니다. "조건에 맞지 않습니다" 같은 뭉뚱그린 문장을 쓸 수 없어, 게이트 없이도 "필요: X, 현재: Y" 형태의 배제 사유가 나옵니다. 인용은 원문의 key로만 하게 하고 출처는 서버가 유도합니다. 근거 ID를 모델이 직접 쓰게 하면 입력에서 눈에 띄는 토큰을 집어넣습니다(실측).
+
+근거 없는 판정은 적격이든 배제든 보류로 강등합니다. 근거 없는 적격은 자격 없는 상품을 추천하는 것이고, 근거 없는 배제는 자격 있는 상품을 놓치는 것입니다. 방향은 반대지만 둘 다 근거가 없다는 점에서 같습니다. 보류는 배제와 다른 구획에 표시합니다. 이전 규칙 엔진은 2진이라 모르는 것도 배제로 처리됐는데, 3진은 기능 추가가 아니라 정직해지는 것입니다. 상품 유효기간만은 모델 판정을 덮어씁니다. 상품 제약 중 유일하게 남은 결정적 규칙입니다.
+
+시뮬레이션 수치는 단위와 함께 노출합니다. 카테고리마다 통화가 다르고(`fx_hedge`는 KRW, 나머지는 계약통화), 보험·보증의 CVaR은 분포 분위수가 아닌 근사라 `근사` 표시가 붙습니다. 입력이 없으면 0이 아니라 "시뮬레이션 불가"로 표시합니다. 리드가 실패하면 순효익 순 → 리콜 점수 순으로 폴백하고, 무엇으로 정렬했는지 화면에 배너로 밝힙니다. 스크리너가 죽은 카테고리는 배제가 아니라 보류로 떨어집니다.
+
+> 규칙 엔진은 삭제하지 않았습니다. `lib/rules/`와 `/api/candidates`가 그대로 살아 있고, 상품 13종·게이트 32개가 이제 판정자가 아니라 채점자로 쓰입니다 — 에이전트 판정이 규칙 대비 얼마나 일치하는지 재는 오라클입니다.
 
 ---
 
@@ -103,7 +116,7 @@ flowchart TB
     subgraph nextapp["Next.js 16 App Router · Node 22"]
       RSC["서버 컴포넌트<br/>DB → 렌더"]
       API["Route Handlers<br/>deals · hedge · chat(SSE) · evidence"]
-      CORE["규칙 엔진<br/>교차검증 12종 · 상품 게이트 13종<br/>노출장부 · CVaR · 위험 7축"]
+      CORE["규칙 엔진<br/>교차검증 12종 · 하드블록 · 상품 게이트 13종(오라클)<br/>노출장부 · CVaR · 위험 7축"]
     end
     CRON["수집기 · systemd timer<br/>환율 5분 · 시장데이터 · 그래프 하네스"]
   end
@@ -145,7 +158,7 @@ flowchart TB
 | 예측 | Chronos-2 (FastAPI · `services/tradegraph-forecast/`) | 시계열 예측 구간 |
 | 배포 | AWS EC2 t3.small + nginx (Elastic IP) | 환율 API IP allowlist 대응 |
 
-`supabase/schema.sql`이 DB의 단일 진실 원천이고 Drizzle(`lib/db/schema.ts`)은 그 위의 타입 레이어입니다. pgvector 확장·ivfflat 인덱스·plpgsql 함수는 Drizzle로 표현되지 않으므로 SQL을 먼저 적용합니다. 테이블은 `deals`(DealTwin) · `evidence` · `documents` · `fx_rates` · `api_tokens` · `corpus` · `product_rules` · `audit_events` 8종입니다.
+`supabase/schema.sql`이 DB의 단일 진실 원천이고 Drizzle(`lib/db/schema.ts`)은 그 위의 타입 레이어입니다. pgvector 확장·ivfflat 인덱스·plpgsql 함수는 Drizzle로 표현되지 않으므로 SQL을 먼저 적용합니다. 테이블은 `deals`(DealTwin) · `evidence` · `documents` · `fx_rates` · `api_tokens` · `corpus` · `product_rules`(오라클) · `products`(상품 카탈로그 26종) · `recommendation_runs`(추천 실행 고정) · `audit_events` 10종입니다.
 
 </details>
 
@@ -184,7 +197,7 @@ flowchart LR
   RISK --> HB{"하드블록?"}
   HB -->|"제재 · 금지 · KYC"| STOP["추천 경로 중지"]
   HB -->|없음| HEDGE["환헤지 4안<br/>CVaR 21점 격자"]
-  HEDGE --> FIN["금융 후보<br/>규칙 13종"]
+  HEDGE --> FIN["금융 후보<br/>에이전트 판정 26종"]
   FIN --> SCHED["실행 일정"]
   TWIN --> CHAT["챗 (도구 7종)"]
   TWIN --> HANDOFF["RM 인계 PDF"]
@@ -313,7 +326,10 @@ cp .env.example .env      # 키를 채웁니다 (없어도 fixture 모드로 기
 pnpm install
 pnpm run db:migrate       # supabase/schema.sql 적용 (반복 실행 안전)
 pnpm run seed:reference   # 공공데이터 참조 4종 적재
-pnpm run seed:knowledge   # 상품 규칙 + 근거 코퍼스 (임베딩 포함)
+pnpm run seed:knowledge   # 상품 규칙(오라클) + 근거 코퍼스 (임베딩 포함)
+pnpm run catalog:build    # 상품 카탈로그 빌드 (YAML 이전분 + 수집분 병합)
+pnpm run catalog:validate # 출처·조건 누락 검증 — 통과해야 적재합니다
+pnpm run seed:products    # 상품 카탈로그 26종 적재 (임베딩 포함)
 pnpm run seed:showcase    # 시연 거래 3건 (서류 점검까지 끝난 상태로)
 pnpm run dev              # http://localhost:3000
 ```
@@ -409,8 +425,12 @@ lib/
   risk/               위험 7축 규칙 엔진 + 에이전트 팀 (analyst · lead · facts · validate)
   documents/          판독 · 정규화 · 교차검증 12종 · twin 병합
   quant/              노출 장부 · 부트스트랩 · CVaR
-  rules/              상품 적격성 규칙 엔진
-  rag/                pgvector 하이브리드 검색 (RRF) + abstain
+  rules/              상품 적격성 규칙 엔진 (오라클)
+  rag/                pgvector 하이브리드 검색 (RRF) + abstain · 상품 리콜
+  catalog/            상품 카탈로그 변환 · 검증 (출처·적격조건 누락 차단)
+  screening/          스크리닝 에이전트 — 원문 근거 3진 판정 + 검증기
+  sim/                후보별 시뮬레이션 어댑터 4종 (단위·근거 명시)
+  recommend/          리드 에이전트 · 오케스트레이터 · 폴백 · 고정 저장
   tradegraph/         지식그래프 · 수집 하네스 7단계 · 커밋 게이트 · 유사사건 · 예측 · 재평가
   llm/                gpt-5-mini 툴콜 · 응답 가드 · 시스템 프롬프트
   sources/            환율 · 한국은행 ECOS · OFAC · 공개 시장데이터
@@ -418,7 +438,8 @@ data/
   fixtures/           공공데이터 원본 CSV (K-SURE · 관세청 · OFAC)
   documents/          채점용 샘플 무역서류 3케이스 + 정답 라벨
   inputs/             시연용 입력 패키지 3종 + 기대 불일치
-  products/           상품 적격성 규칙 YAML 13종
+  products/           상품 적격성 규칙 YAML 13종 (오라클용)
+  catalog/            상품 카탈로그 26종 — 원문 + 출처 URL (판정 근거)
   corpus/             근거 chunk 51건 (UCP 600 · ISBP · KB · K-SURE · 정책)
   tradegraph/         베이스 그래프 v0.4 + 검증 리포트
 docs/
@@ -428,7 +449,7 @@ services/
   tradegraph-forecast/  Chronos-2 예측 서비스 (FastAPI)
 scripts/              운영(배포·마이그레이션·수집) · 시드 · 평가 · 공공데이터 수집
 supabase/schema.sql   ★ DB 단일 진실 원천
-tests/                단위·통합 테스트 18종
+tests/                단위·통합 테스트 24종
 ```
 
 ---

@@ -2026,6 +2026,116 @@ main#main-content {
 .excluded-table .reason {
   color: var(--ink-2);
 }
+.excluded-table .reason p {
+  margin: 0 0 4px;
+}
+.constraint-tri {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+/* 보류 구획은 배제와 시각적으로 같은 무게를 지지만(둘 다 접힘) 색으로는 섞이지 않는다 —
+   회색(배제와 동일 opacity)은 유지하되 아이콘·문구로 "아직 모른다"를 표시한다 */
+.abstained-fold {
+  border-top: none;
+}
+.abstained-table .reason {
+  color: var(--ink-2);
+}
+
+/* 순위 근거가 lead 가 아닐 때 뜨는 배너 — reassess-banner 와 같은 톤이되 경고색 */
+.rank-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--caution-bg);
+  color: var(--caution);
+  font-size: 12.5px;
+}
+.rank-banner svg {
+  flex: none;
+}
+
+.approx-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #f1f2f4;
+  color: var(--ink-3);
+  font-size: 10.5px;
+  font-weight: 600;
+  vertical-align: middle;
+}
+
+.contrib-list {
+  display: grid;
+  gap: 10px;
+  padding: 0;
+  list-style: none;
+}
+.contrib-list li {
+  padding: 8px 0;
+  border-top: 1px solid #f5f6f7;
+}
+.contrib-list li:first-child {
+  border-top: none;
+}
+.contrib-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+.contrib-head b {
+  font-variant-numeric: tabular-nums;
+}
+.contrib-list .track {
+  display: block;
+  width: 100%;
+  height: 3px;
+  margin-top: 6px;
+  border-radius: 999px;
+  background: var(--line);
+}
+.contrib-list .track i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--ink);
+}
+.contrib-why {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--ink-3);
+}
+.contrib-empty {
+  font-size: 12.5px;
+  color: var(--ink-3);
+}
+
+.cross-notes {
+  display: grid;
+  gap: 6px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+
 
 /* 상세 드로어 (오버레이 — 그림자 허용) */
 .detail-drawer {

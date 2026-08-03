@@ -28,6 +28,27 @@ test("자연헤지는 만기 차이를 보존한 채 상계한다", () => {
   assert.ok(led.maturityMismatchDays >= 44 && led.maturityMismatchDays <= 46);
 });
 
+test("수입 거래는 지급 쪽을 노출로 센다", () => {
+  const flows = [cf("p", "payable", 250_000, plus(90)), cf("r", "receivable", 80_000, plus(45))];
+  const imp = buildExposure(flows, "USD", { now: NOW, direction: "import" });
+  assert.equal(imp.grossPayable, 250_000);
+  assert.equal(imp.naturalHedge, 80_000);
+  assert.equal(imp.netExposure, 170_000);
+
+  // 같은 현금흐름을 수출로 보면 노출이 0 이다 — 방향이 결과를 가른다
+  const exp = buildExposure(flows, "USD", { now: NOW, direction: "export" });
+  assert.equal(exp.netExposure, 0);
+});
+
+test("수입 거래도 순노출의 만기가 잡힌다", () => {
+  const led = buildExposure([cf("p", "payable", 100_000, plus(60))], "USD", {
+    now: NOW,
+    direction: "import",
+  });
+  assert.equal(led.netExposure, 100_000);
+  assert.ok(led.weightedMaturityDays >= 59 && led.weightedMaturityDays <= 61);
+});
+
 test("이행확률이 기대금액에 반영된다", () => {
   const led = buildExposure([cf("r", "receivable", 100_000, plus(60), 0.9)], "USD", { now: NOW });
   assert.equal(led.grossReceivable, 90_000);
@@ -95,6 +116,53 @@ test("스트레스는 환율 상승 시 헤지 기회비용을 보여준다", ()
   assert.ok(down.deltaVsUnhedged > 0, "하락 시 헤지가 유리해야 한다");
   assert.ok(up.deltaVsUnhedged < 0, "상승 시 기회비용이 나타나야 한다");
   assert.ok(stress.some((s) => s.id === "partial_shipment"));
+});
+
+/**
+ * 수입 방향 — 위험이 반대편에 있다.
+ *
+ * 값은 "좋을수록 큰" 부호로 통일돼 있으므로(수입은 지급액의 음수),
+ * CVaR·정렬·목적함수는 수출과 같은 코드를 그대로 탄다.
+ */
+const IMPORT_INPUTS = { ...INPUTS, direction: "import" };
+
+test("수입은 원화 지급액의 음수로 평가된다", () => {
+  const none = evaluateHedge(0, IMPORT_INPUTS);
+  // 미헤지 최악(P05) = 환율이 높은 구간 = 가장 많이 지급하는 경우.
+  // 분포는 1340~1460 균등이므로 하위 5% 값은 상위 5% 환율(1454)에 대응한다.
+  assert.ok(none.krwP05 < none.krwP95, "값 부호가 좋을수록 커지는 방향이어야 한다");
+  assert.ok(Math.abs(none.krwP05 - -(170_000 * 1454)) < 500, "최악 구간이 고환율과 맞지 않는다");
+  assert.ok(Math.abs(none.krwP95 - -(170_000 * 1346)) < 500, "최선 구간이 저환율과 맞지 않는다");
+
+  // 같은 크기의 수출 노출과 정확히 거울상이어야 한다
+  const exp = evaluateHedge(0, INPUTS);
+  assert.ok(Math.abs(none.krwP05 + exp.krwP95) < 1, "수출·수입 분포가 거울상이 아니다");
+});
+
+test("수입도 헤지가 최악 구간을 개선한다", () => {
+  const none = evaluateHedge(0, IMPORT_INPUTS);
+  const full = evaluateHedge(1, IMPORT_INPUTS);
+  assert.ok(full.cvarKrw > none.cvarKrw, "수입 거래에서 헤지가 최악 구간을 개선하지 못했다");
+  assert.ok(full.krwP95 < none.krwP95, "헤지했는데 상방(환율 하락 이익)이 남아 있다");
+  assert.ok(full.costKrw > 0, "헤지비용은 방향과 무관하게 발생한다");
+});
+
+test("수입 스트레스는 환율 상승이 불리하게 나온다", () => {
+  const stress = runStress(0.7, IMPORT_INPUTS);
+  const up = stress.find((s) => s.id === "fx_+10");
+  const down = stress.find((s) => s.id === "fx_-5");
+  assert.ok(up, "수입 거래인데 환율 상승 시나리오가 없다");
+  assert.ok(up.deltaVsUnhedged > 0, "상승 시 헤지가 유리해야 한다");
+  assert.ok(down.deltaVsUnhedged < 0, "하락 시 기회비용이 나타나야 한다");
+  assert.ok(stress.some((s) => s.id === "partial_shipment"));
+});
+
+test("수입도 4안 선택 기준은 동일하다", () => {
+  const opt = optimizeHedge(IMPORT_INPUTS, 0.05);
+  assert.equal(opt.grid.length, 21);
+  assert.equal(opt.unhedged.hedgeRatio, 0);
+  assert.equal(opt.base.overHedgeRisk, 0);
+  assert.ok(opt.conservative.riskOnly <= opt.base.riskOnly);
 });
 
 test("같은 입력이면 같은 결과 (재현성)", () => {

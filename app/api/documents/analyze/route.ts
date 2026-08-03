@@ -6,7 +6,7 @@ import { classifyDocument, extractFields, type PdfWord } from "@/lib/documents/e
 import { checkDocuments, RULE_COUNT } from "@/lib/documents/rules";
 import { mergeDocumentsIntoTwin } from "@/lib/documents/merge";
 import { getDeal, recordAudit, saveDeal, saveDocuments } from "@/lib/deal/repository";
-import { recomputeTwin } from "@/lib/deal/recompute";
+import { persistRecommendationRunIfAny, recomputeTwin } from "@/lib/deal/recompute";
 import type { DocType, TradeDocument } from "@/lib/models/deal-twin";
 
 export const runtime = "nodejs";
@@ -165,6 +165,7 @@ export async function POST(req: Request) {
 
       emit({ key: "save", status: "running" });
       const saved = await saveDeal(recomputed.twin, record.lockToken);
+      await persistRecommendationRunIfAny(saved.dealId, saved.twin, recomputed.recommendationRun);
       await saveDocuments(saved.dealId, documents);
       await recordAudit(saved.dealId, {
         actor: "user",

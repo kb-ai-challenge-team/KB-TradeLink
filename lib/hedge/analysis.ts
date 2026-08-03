@@ -7,7 +7,7 @@
 import { cached } from "@/lib/cache";
 import { env } from "@/lib/env";
 import { currencySpec, fxPair } from "@/lib/fx/currencies";
-import type { DealTwin, Provenance } from "@/lib/models/deal-twin";
+import type { DealTwin, Direction, Provenance } from "@/lib/models/deal-twin";
 import { evaluateHedge, optimizeHedge, runStress, type HedgeInputs, type HedgeOutcome, type StressScenario } from "@/lib/quant/cvar";
 import { buildExposure, type ExposureLedger } from "@/lib/quant/exposure";
 import { simulatePaths } from "@/lib/quant/simulate";
@@ -95,28 +95,37 @@ export interface ForecastComponentView {
   note: string;
 }
 
-const LABEL: Record<ScenarioView["id"], { label: string; suitedFor: string; basis: string }> = {
-  unhedged: {
-    label: "미헤지",
-    suitedFor: "비교 기준",
-    basis: "헤지하지 않은 경우",
-  },
-  conservative: {
-    label: "보수안",
-    suitedFor: "현금흐름 확실성이 최우선일 때",
-    basis: "하방 위험을 가장 많이 줄이는 비율 (비용 미고려)",
-  },
-  base: {
-    label: "기준안",
-    suitedFor: "일반 운영",
-    basis: "수취가 확실한 부분까지만 헤지 — 초과 헤지 위험이 0인 최대 비율",
-  },
-  flexible: {
-    label: "유연안",
-    suitedFor: "마진 여력이 있고 비용을 아끼고 싶을 때",
-    basis: "기준안의 절반 — 비용을 줄이고 상방 여지를 남김",
-  },
-};
+/**
+ * 대안 라벨. 기준안의 근거 문구만 방향에 따라 달라진다 —
+ * 수출자는 "받을 것이 확실한 만큼", 수입자는 "낼 것이 확실한 만큼" 헤지한다.
+ */
+function labelsFor(
+  direction: Direction,
+): Record<ScenarioView["id"], { label: string; suitedFor: string; basis: string }> {
+  const certain = direction === "import" ? "지급이 확실한" : "수취가 확실한";
+  return {
+    unhedged: {
+      label: "미헤지",
+      suitedFor: "비교 기준",
+      basis: "헤지하지 않은 경우",
+    },
+    conservative: {
+      label: "보수안",
+      suitedFor: "현금흐름 확실성이 최우선일 때",
+      basis: "하방 위험을 가장 많이 줄이는 비율 (비용 미고려)",
+    },
+    base: {
+      label: "기준안",
+      suitedFor: "일반 운영",
+      basis: `${certain} 부분까지만 헤지 — 초과 헤지 위험이 0인 최대 비율`,
+    },
+    flexible: {
+      label: "유연안",
+      suitedFor: "마진 여력이 있고 비용을 아끼고 싶을 때",
+      basis: "기준안의 절반 — 비용을 줄이고 상방 여지를 남김",
+    },
+  };
+}
 
 export interface HedgeOptions {
   /** 분석 대상 거래. 캐시 키가 되므로 updatedAt 을 함께 넘긴다 */
@@ -229,7 +238,8 @@ async function computeHedge(options: HedgeOptions): Promise<HedgeAnalysisResult>
   // 계약통화의 시계열을 읽는다. 원화·미지원 통화는 아래 blockedReason 이 잡는다.
   const pair = fxPair(currency);
   const [spot, series] = await Promise.all([getSpot(pair), getDailySeries(pair)]);
-  const exposure = buildExposure(twin.cashflows ?? [], currency, { now });
+  const direction = twin.identity.direction;
+  const exposure = buildExposure(twin.cashflows ?? [], currency, { now, direction });
 
   const base: Omit<HedgeAnalysisResult, "scenarios" | "grid" | "stress" | "simulation"> = {
     available: true,
@@ -255,7 +265,9 @@ async function computeHedge(options: HedgeOptions): Promise<HedgeAnalysisResult>
         : (twin.cashflows ?? []).length === 0
           ? "결제예정일이 없어 캐시플로를 만들지 못했습니다. 거래 조건을 먼저 입력하세요."
           : exposure.netExposure <= 0
-            ? "자연헤지 상계 후 순노출이 없습니다. 추가 헤지가 필요하지 않습니다."
+            ? direction === "import"
+              ? "자연헤지 상계 후 순지급 노출이 없습니다. 추가 헤지가 필요하지 않습니다."
+              : "자연헤지 상계 후 순노출이 없습니다. 추가 헤지가 필요하지 않습니다."
             : series.logReturns.length < 250
               ? `${currency}/KRW 시계열이 부족합니다 (관측 ${series.logReturns.length}일). ` +
                 "pnpm run fx:backfill:ecos 를 실행하세요."
@@ -297,6 +309,7 @@ async function computeHedge(options: HedgeOptions): Promise<HedgeAnalysisResult>
   const inputs: HedgeInputs = {
     terminalRates: sim.terminal,
     netExposure: exposure.netExposure,
+    direction,
     spot: spot.rate,
     forward: base.forward,
     costRate: DEMO_COST_RATE,
@@ -309,16 +322,19 @@ async function computeHedge(options: HedgeOptions): Promise<HedgeAnalysisResult>
 
   const opt = optimizeHedge(inputs, env.quant.hedgeGridStep);
   const unhedgedCvar = opt.unhedged.cvarKrw;
+  const labels = labelsFor(direction);
 
   const toView = (o: HedgeOutcome, id: ScenarioView["id"]): ScenarioView => ({
     ...o,
     id,
-    label: LABEL[id].label,
-    suitedFor: LABEL[id].suitedFor,
-    basis: LABEL[id].basis,
+    label: labels[id].label,
+    suitedFor: labels[id].suitedFor,
+    basis: labels[id].basis,
     cvarImprovement: o.cvarKrw - unhedgedCvar,
+    // 수입은 CVaR 이 음수(지급액의 음수)다. 분모에 부호를 그대로 두면
+    // 개선인데 −%로 표시된다. 크기로 나눠 "얼마나 나아졌나"만 남긴다.
     cvarImprovementPct:
-      unhedgedCvar > 0 ? ((o.cvarKrw - unhedgedCvar) / unhedgedCvar) * 100 : 0,
+      unhedgedCvar !== 0 ? ((o.cvarKrw - unhedgedCvar) / Math.abs(unhedgedCvar)) * 100 : 0,
   });
 
   const scenarios = [
@@ -358,8 +374,10 @@ async function computeHedge(options: HedgeOptions): Promise<HedgeAnalysisResult>
     assumptions: [
       ...base.assumptions,
       `순노출 ${Math.round(exposure.netExposure).toLocaleString("en-US")} ${exposure.currency} ` +
-        `(기대 수취 ${Math.round(exposure.grossReceivable).toLocaleString("en-US")} − 자연헤지 ${Math.round(exposure.naturalHedge).toLocaleString("en-US")}). ` +
-        "기대 수취는 계약금액에 결제방식별 이행확률을 반영한 값입니다.",
+        `(기대 ${direction === "import" ? "지급" : "수취"} ` +
+        `${Math.round(direction === "import" ? exposure.grossPayable : exposure.grossReceivable).toLocaleString("en-US")} ` +
+        `− 자연헤지 ${Math.round(exposure.naturalHedge).toLocaleString("en-US")}). ` +
+        `기대 ${direction === "import" ? "지급" : "수취"}은 계약금액에 결제방식별 이행확률을 반영한 값입니다.`,
       `자연헤지 만기 불일치 ${Math.round(exposure.maturityMismatchDays)}일 — 완전 상계가 아니라 부분 상계로 처리`,
       `선도환율은 ECOS 금리 연동 전이라 시연 캐리 ${(DEMO_CARRY * 100).toFixed(2)}% 적용` +
         // 캐리는 양국 금리차에서 나온다. USD 기준값을 엔·위안에 그대로 쓰면 방향까지
@@ -369,7 +387,9 @@ async function computeHedge(options: HedgeOptions): Promise<HedgeAnalysisResult>
           : ` — ${currency} 는 금리차가 달라 이 값이 실제 선도와 다를 수 있습니다`),
       `헤지비용률 ${(DEMO_COST_RATE * 100).toFixed(2)}% 는 설계 예시이며 실제 가격은 KB 외환 상담에서 확인`,
       `이동블록 부트스트랩 ${sim.nSims.toLocaleString("en-US")}회 · 난수 시드 ${sim.seed} (같은 입력이면 같은 결과)`,
-      "환율 방향을 예측하지 않습니다. 목적은 원화 기준 현금흐름의 하방 변동 축소입니다.",
+      direction === "import"
+        ? "환율 방향을 예측하지 않습니다. 목적은 원화 기준 지급 부담의 상방 변동 축소입니다."
+        : "환율 방향을 예측하지 않습니다. 목적은 원화 기준 현금흐름의 하방 변동 축소입니다.",
     ],
   };
 }

@@ -18,7 +18,7 @@ import { SignalsView } from "./views/SignalsView";
 import { SummaryView } from "./views/SummaryView";
 import type { RiskDelta, SubView, ViewContext } from "./types";
 import type { EvidenceEntry } from "@/lib/evidence/types";
-import type { DealTwin, FinanceCandidate } from "@/lib/models/deal-twin";
+import type { DealTwin } from "@/lib/models/deal-twin";
 import type { FxChartData } from "@/lib/fx/chart";
 import type { RiskSnapshotPoint } from "@/lib/risk/snapshots";
 import type { ReassessmentSummary } from "@/lib/tradegraph/types";
@@ -58,7 +58,6 @@ function defaultConsultDate(): string {
 export default function AnalysisApp({
   fx,
   evidence,
-  candidates,
   twin,
   country,
   riskDelta,
@@ -67,7 +66,6 @@ export default function AnalysisApp({
 }: {
   fx: FxChartData;
   evidence: EvidenceEntry[];
-  candidates: FinanceCandidate[];
   /** 이 화면이 그리는 단 하나의 사실. 서버에서 DB 로부터 읽어 넘긴다. */
   twin: DealTwin;
   /** 적재된 국가 참조 데이터. 없으면 카드가 "미수록"으로 표시된다 */
@@ -83,7 +81,6 @@ export default function AnalysisApp({
     <EvidenceProvider initial={evidence}>
       <Analysis
         fx={fx}
-        candidates={candidates}
         twin={twin}
         country={country}
         riskDelta={riskDelta}
@@ -96,7 +93,6 @@ export default function AnalysisApp({
 
 function Analysis({
   fx,
-  candidates,
   twin,
   country,
   riskDelta,
@@ -104,7 +100,6 @@ function Analysis({
   scoreTrack,
 }: {
   fx: FxChartData;
-  candidates: FinanceCandidate[];
   twin: DealTwin;
   country: CountryProfile | null;
   riskDelta?: RiskDelta | null;
@@ -232,7 +227,6 @@ function Analysis({
     twin,
     deal,
     country,
-    candidates,
     fx,
     riskDelta: riskDelta ?? null,
 

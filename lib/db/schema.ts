@@ -10,6 +10,7 @@ import {
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   real,
   numeric,
   text,
@@ -160,6 +161,43 @@ export const corpus = pgTable(
   ],
 );
 
+/**
+ * 상품 카탈로그 — 에이전트 우선 추천의 후보 원천.
+ *
+ * `product_rules` 와 달리 게이트를 갖지 않는다. 판정 근거는 `body_text` 원문이고,
+ * 스크리닝 에이전트가 그 원문을 읽어 적격성을 판정한다
+ * (docs/superpowers/specs/2026-08-03-agent-first-product-recommendation-design.md §4).
+ *
+ * ⚠️ 유효일 없는 상품은 적재하지 않는다. corpus 와 같은 원칙이다.
+ */
+export const products = pgTable(
+  "products",
+  {
+    productId: text("product_id").primaryKey(),
+    productName: text("product_name").notNull(),
+    provider: text("provider").notNull(),
+    category: text("category").notNull(),
+    stage: text("stage").notNull(),
+    /** 수집 출처. "이 상품이 실재하는가"에 답하는 필드 */
+    sourceUrl: text("source_url"),
+    /** 상품 안내 원문. 조건이 자연어로 들어 있는 그대로 */
+    bodyText: text("body_text").notNull(),
+    /** 필요서류·신청채널·기대효과 */
+    actionMeta: jsonb("action_meta").notNull().default(sql`'{}'::jsonb`),
+    isIllustrative: boolean("is_illustrative").notNull().default(true),
+    finalAuthority: text("final_authority").notNull(),
+    effectiveFrom: date("effective_from").notNull(),
+    effectiveTo: date("effective_to"),
+    embedding: vector("embedding", { dimensions: 1536 }).notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("idx_products_embedding").using("ivfflat", t.embedding.op("vector_cosine_ops")),
+    index("idx_products_category").on(t.category, t.stage),
+    index("idx_products_effective").on(t.effectiveFrom, t.effectiveTo),
+  ],
+);
+
 /** 상품 적격성 규칙 — data/products/*.yaml 적재분 (05-rules-and-knowledge) */
 export const productRules = pgTable(
   "product_rules",
@@ -182,6 +220,29 @@ export const productRules = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("idx_product_stage").on(t.stage, t.category)],
+);
+
+/**
+ * 추천 실행 고정 — 설계 §9. 같은 거래를 다시 열면 저장된 결과를 그대로 보여준다.
+ * 재계산은 명시적 트리거(`?recompute=1`)만 허용한다 — 재현성을 포기한 대신
+ * "한 거래에 대해서는 고정"을 확보한다.
+ */
+export const recommendationRuns = pgTable(
+  "recommendation_runs",
+  {
+    dealId: text("deal_id")
+      .notNull()
+      .references(() => deals.dealId, { onDelete: "cascade" }),
+    twinVersion: text("twin_version").notNull(),
+    computedAt: timestamp("computed_at", { withTimezone: true }).notNull().defaultNow(),
+    modelVersion: text("model_version"),
+    catalogVersion: text("catalog_version"),
+    payload: jsonb("payload").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.dealId, t.twinVersion] }),
+    index("idx_reco_runs_deal").on(t.dealId, t.computedAt.desc()),
+  ],
 );
 
 /** 감사 로그 — payload 는 해시로만 (PII 보호, 기획서 27p) */
@@ -209,3 +270,4 @@ export type EvidenceRow = typeof evidence.$inferSelect;
 export type FxRateRow = typeof fxRates.$inferSelect;
 export type CorpusRow = typeof corpus.$inferSelect;
 export type ProductRuleRow = typeof productRules.$inferSelect;
+export type RecommendationRunRow = typeof recommendationRuns.$inferSelect;

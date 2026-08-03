@@ -14,7 +14,9 @@ const EXPECTED_TABLES = [
   "api_tokens",
   "corpus",
   "product_rules",
+  "products",
   "audit_events",
+  "recommendation_runs",
 ];
 
 function line(label: string, value: string) {

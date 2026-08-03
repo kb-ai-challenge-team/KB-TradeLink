@@ -548,3 +548,55 @@ ALTER TABLE deal_risk_snapshots ENABLE ROW LEVEL SECURITY;
 -- 승인 큐가 무한히 불어나면 사람이 검토를 포기하게 되고, 그게 게이트를 무력화한다.
 CREATE UNIQUE INDEX IF NOT EXISTS uq_kg_mutations_idem
   ON kg_mutations (idempotency_key);
+
+-- -----------------------------------------------------------------------------
+-- 14. 상품 카탈로그 (에이전트 우선 추천의 후보 원천)
+--    product_rules 와 달리 게이트가 없다. 판정 근거는 body_text 원문이고,
+--    스크리닝 에이전트가 그 원문을 읽어 적격성을 판정한다.
+--    임베딩은 빌드 타임에 계산해 적재한다 (`pnpm run seed:products`).
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS products (
+  product_id       text PRIMARY KEY,
+  product_name     text NOT NULL,
+  provider         text NOT NULL,
+  category         text NOT NULL
+                   CHECK (category IN ('trade_finance','fx_hedge','guarantee',
+                                       'insurance','policy_fund','fx_loan')),
+  stage            text NOT NULL
+                   CHECK (stage IN ('pre_shipment','post_shipment','import','fx','policy')),
+  source_url       text,                          -- 수집 출처. YAML 이전분은 NULL
+  body_text        text NOT NULL,                 -- 상품 안내 원문 = 판정 근거
+  action_meta      jsonb NOT NULL DEFAULT '{}'::jsonb,
+  is_illustrative  boolean NOT NULL DEFAULT true,
+  final_authority  text NOT NULL,
+  -- ⚠️ 유효일이 없는 상품은 적재하지 않는다. corpus 와 같은 원칙이다.
+  effective_from   date NOT NULL,
+  effective_to     date,
+  embedding        vector(1536) NOT NULL,
+  updated_at       timestamptz NOT NULL DEFAULT now()
+);
+-- 카탈로그 규모가 작을 때는 ivfflat lists 를 작게 잡는다 (corpus 와 같은 이유)
+CREATE INDEX IF NOT EXISTS idx_products_embedding ON products
+  USING ivfflat (embedding vector_cosine_ops) WITH (lists = 10);
+CREATE INDEX IF NOT EXISTS idx_products_category ON products (category, stage);
+CREATE INDEX IF NOT EXISTS idx_products_effective ON products (effective_from, effective_to);
+-- 하이브리드 검색의 전문 검색 쪽 — lib/rag/recall.ts 의 textSearch 질의와 정확히 같은 식이어야
+-- 인덱스가 쓰인다. (corpus 는 인덱스와 질의 식이 어긋나 있다. 그 실수를 반복하지 않는다.)
+CREATE INDEX IF NOT EXISTS idx_products_fts ON products
+  USING gin (to_tsvector('simple', product_name || ' ' || body_text));
+
+-- -----------------------------------------------------------------------------
+-- 15. 추천 실행 고정 (설계 §9)
+--    같은 거래를 다시 열면 저장된 결과를 보여준다. 재계산은 명시적 트리거만.
+--    재현성을 포기한 대신 "한 거래에 대해서는 고정"을 확보한다.
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS recommendation_runs (
+  deal_id         text NOT NULL REFERENCES deals(deal_id) ON DELETE CASCADE,
+  twin_version    text NOT NULL,
+  computed_at     timestamptz NOT NULL DEFAULT now(),
+  model_version   text,
+  catalog_version text,
+  payload         jsonb NOT NULL,
+  PRIMARY KEY (deal_id, twin_version)
+);
+CREATE INDEX IF NOT EXISTS idx_reco_runs_deal ON recommendation_runs (deal_id, computed_at DESC);

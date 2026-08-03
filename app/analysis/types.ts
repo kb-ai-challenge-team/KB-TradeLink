@@ -1,4 +1,4 @@
-import type { DealTwin, FinanceCandidate } from "@/lib/models/deal-twin";
+import type { DealTwin } from "@/lib/models/deal-twin";
 import type { FxChartData } from "@/lib/fx/chart";
 import type { CountryProfile } from "@/lib/view/country-profile";
 import type { DealView, RiskAxisView } from "@/lib/view/deal-view";
@@ -26,7 +26,6 @@ export interface ViewContext {
   twin: DealTwin;
   deal: DealView;
   country: CountryProfile | null;
-  candidates: FinanceCandidate[];
   fx: FxChartData;
   riskDelta: RiskDelta | null;
 

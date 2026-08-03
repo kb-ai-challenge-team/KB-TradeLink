@@ -9,7 +9,7 @@ import type { ViewContext } from "../types";
 
 /** 금융 추천 */
 export function FinanceView(ctx: ViewContext) {
-  const { twin, candidates, hardBlocks, locked, openConsult } = ctx;
+  const { twin, hardBlocks, locked, openConsult } = ctx;
   // 근거 드로어는 Provider 가 이미 트리 위에 있다 — 값을 뷰까지 흘려보낼 이유가 없다
   const { open: openEvidence } = useEvidence();
 
@@ -18,7 +18,7 @@ export function FinanceView(ctx: ViewContext) {
       <div className="page-head">
         <div>
           <h1>금융 추천</h1>
-          <p>적격 후보와 배제된 후보를 사유와 함께 보여줍니다. 승인 가능성을 단정하지 않습니다.</p>
+          <p>적격·배제·보류 후보를 사유와 함께 보여줍니다. 승인 가능성을 단정하지 않습니다.</p>
         </div>
         <button className="btn-secondary" onClick={() => openConsult()}>
           전문가에게 묻기
@@ -28,7 +28,7 @@ export function FinanceView(ctx: ViewContext) {
       {locked ? (
         <section className="lock-overlay-wrap">
           <div className="lock-ghost" aria-hidden="true">
-            <FinanceNavigator dealId={twin.identity.dealId} initial={candidates} />
+            <FinanceNavigator dealId={twin.identity.dealId} />
           </div>
           <div className="lock-card">
             <LockKeyhole size={20} strokeWidth={1.5} />
@@ -47,7 +47,6 @@ export function FinanceView(ctx: ViewContext) {
       ) : (
         <FinanceNavigator
           dealId={twin.identity.dealId}
-          initial={candidates}
           onConsult={() => openConsult()}
           onEvidence={() => openEvidence()}
         />

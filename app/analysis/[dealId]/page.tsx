@@ -4,7 +4,6 @@ import { getDeal } from "@/lib/deal/repository";
 import { listRiskSnapshots, riskDelta } from "@/lib/risk/snapshots";
 import { getEvidenceList } from "@/lib/evidence/registry";
 import { getFxChartData } from "@/lib/fx/chart";
-import { buildDealFacts, evaluateCandidates } from "@/lib/rules/eligibility";
 import { listDealReassessments } from "@/lib/tradegraph/repository";
 import { loadCountryProfile } from "@/lib/view/country-profile";
 
@@ -30,22 +29,20 @@ export default async function DealWorkspace({
   if (!record) notFound();
 
   const twin = record.twin;
-  const hasHardBlock = (twin.risk?.hardBlocks.length ?? 0) > 0;
   // 직전 재계산 대비 위험 변화. 이력이 1건뿐이면 previousAt 이 null 이고
   // 배지는 렌더되지 않는다 (0 을 찍지 않는다).
   const delta = twin.risk
     ? await riskDelta(dealId, twin.risk).catch(() => null)
     : null;
 
-  const [fx, evidence, candidates, country, reassessments, scoreTrack] = await Promise.all([
+  // 상품 추천(적격/배제/보류)은 FinanceNavigator 가 /api/recommendations 를 직접 불러
+  // 그린다 — 여기서는 서버 컴포넌트 프리로드를 하지 않는다(lib/recommend/get.ts 가
+  // 캐시 조회·계산을 한 곳에서 맡는다).
+  const [fx, evidence, country, reassessments, scoreTrack] = await Promise.all([
     // 차트는 계약통화를 따라간다 — 엔화 거래에 달러 곡선을 띄우면
     // 사용자는 그게 자기 거래 통화라고 읽는다
     getFxChartData(twin.commercial?.contractAmount?.currency),
     getEvidenceList(twin),
-    // 하드블록이면 후보를 만들지 않는다 — 서버에서 아예 계산하지 않는다
-    hasHardBlock
-      ? Promise.resolve({ eligible: [] })
-      : evaluateCandidates(buildDealFacts(twin), "balanced", twin.risk),
     loadCountryProfile(twin),
     // 실패를 빈 목록으로 뭉개지 않는다 — null 이면 클라이언트가 다시 읽고
     // 그래도 실패하면 "못 읽었다"고 말한다.
@@ -58,7 +55,6 @@ export default async function DealWorkspace({
       riskDelta={delta}
       fx={fx}
       evidence={evidence}
-      candidates={candidates.eligible}
       twin={twin}
       country={country}
       initialReassessments={reassessments}

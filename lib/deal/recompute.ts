@@ -22,13 +22,16 @@ import type { StepEmitter } from "@/lib/agent/progress";
 import { buildRationale } from "@/lib/analysis/rationale";
 import { env } from "@/lib/env";
 import { analyzeHedge, type HedgeAnalysisResult } from "@/lib/hedge/analysis";
-import type { DealState, DealTwin, HedgeAnalysis } from "@/lib/models/deal-twin";
+import type { DealState, DealTwin, FinanceCandidate, HedgeAnalysis } from "@/lib/models/deal-twin";
 import { buildExposure, type ExposureLedger } from "@/lib/quant/exposure";
+import { toFinanceCandidates } from "@/lib/recommend/adapt";
+import { computeRecommendations, persistRecommendationRun } from "@/lib/recommend/get";
+import type { RecommendationResult } from "@/lib/recommend/types";
 import { checkReferenceFreshness, freshnessNote } from "@/lib/reference/freshness";
 import { computeRiskProfileByTeam } from "@/lib/risk/agents/team";
 import { saveRiskSnapshot } from "@/lib/risk/snapshots";
 import { riskRuleVersion } from "@/lib/risk/weights";
-import { buildDealFacts, evaluateCandidates } from "@/lib/rules/eligibility";
+import { buildDealFacts, evaluateCandidates, type CandidateResult } from "@/lib/rules/eligibility";
 import { assembleTimeline } from "@/lib/timeline/assemble";
 import { getDeal, recordAudit, saveDeal, type DealRecord } from "@/lib/deal/repository";
 import { getDealContext } from "@/lib/tradegraph/repository";
@@ -61,6 +64,83 @@ export interface RecomputeResult {
   /** 각 단계가 실제로 실행됐는지 — "왜 이 화면이 비어 있는가"를 설명한다 */
   steps: { step: string; ran: boolean; note?: string }[];
   elapsedMs: number;
+  /**
+   * 에이전트 상품 판정 실행 원본. 규칙 엔진으로 폴백했거나 하드블록으로 중지됐으면 null —
+   * 그 경우 `lib/recommend` 캐시(recommendation_runs)에 저장할 것이 없다.
+   *
+   * 저장은 여기서 하지 않는다. `saveDeal` 이 governance.updatedAt 을 다시 덮어써서
+   * twinVersion 이 바뀌므로, 호출자가 **saveDeal 이 돌려준 twin** 으로 `persistRecommendationRun`
+   * 을 불러야 한다(get.ts:persistRecommendationRun 문서 참고).
+   */
+  recommendationRun: RecommendationResult | null;
+}
+
+/**
+ * 5단계 — 상품 판정. 에이전트(recommendProducts)를 먼저 시도하고, 실패하면 규칙
+ * 엔진(evaluateCandidates)으로 폴백한다. 순수 함수에 가깝게 만들어 DB 없이 테스트할
+ * 수 있도록 `recommend`·`fallback` 을 주입받는다(tests/recommend.test.mjs).
+ *
+ * ⚠️ 스크리너·리드가 의도적으로 abstain 을 돌려주는 것(판정 근거 부족 등)은 실패가
+ * 아니다 — `computeRecommendations`(recommendProducts)가 정상적으로 반환한 값이므로
+ * 폴백 대상이 아니다. 여기서 폴백하는 것은 recommendProducts 자체가 throw 했을 때뿐이다
+ * (리콜 DB 오류, 예상치 못한 예외 등).
+ */
+export interface ResolveCandidatesDeps {
+  recommend?: typeof computeRecommendations;
+  fallback?: typeof evaluateCandidates;
+}
+
+export interface ResolveCandidatesResult {
+  candidates: FinanceCandidate[];
+  recommendationRun: RecommendationResult | null;
+  /** true 면 에이전트 판정이 실패해 규칙 엔진으로 대체했다(완전 실패 포함) */
+  usedFallback: boolean;
+  note: string;
+}
+
+export async function resolveFinanceCandidates(
+  twin: DealTwin,
+  preference: RecomputeOptions["preference"],
+  deps: ResolveCandidatesDeps = {},
+): Promise<ResolveCandidatesResult> {
+  const recommend = deps.recommend ?? computeRecommendations;
+  const fallback = deps.fallback ?? evaluateCandidates;
+  const pref = preference ?? "balanced";
+
+  try {
+    const result = await recommend(twin, { preference: pref });
+    const { eligible, excluded } = toFinanceCandidates(result);
+    return {
+      candidates: [...eligible, ...excluded],
+      recommendationRun: result,
+      usedFallback: false,
+      note:
+        `에이전트 판정 · 적격 ${result.eligible.length} · 배제 ${result.excluded.length} · ` +
+        `보류 ${result.abstained.length} · 순위기준 ${result.rankedBy}`,
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    try {
+      const facts = buildDealFacts(twin);
+      const fb: CandidateResult = await fallback(facts, pref, twin.risk);
+      return {
+        candidates: [...fb.eligible, ...fb.excluded],
+        recommendationRun: null,
+        usedFallback: true,
+        note:
+          `에이전트 판정 실패(${message}) → 규칙 엔진으로 대체 · 규칙 ${fb.rulesEvaluated}개 · ` +
+          `적격 ${fb.eligible.length} · 배제 ${fb.excluded.length}`,
+      };
+    } catch (fallbackError) {
+      const fbMessage = fallbackError instanceof Error ? fallbackError.message : String(fallbackError);
+      return {
+        candidates: [],
+        recommendationRun: null,
+        usedFallback: true,
+        note: `평가 실패: 에이전트 판정(${message}) · 규칙 엔진(${fbMessage})`,
+      };
+    }
+  }
 }
 
 /** 같은 거래는 항상 같은 난수열을 쓴다. 거래마다는 다르다. */
@@ -106,7 +186,10 @@ export async function recomputeTwin(
   emit({ key: "exposure", status: "running" });
   let exposure: ExposureLedger | null = null;
   if ((twin.cashflows ?? []).length > 0) {
-    exposure = buildExposure(twin.cashflows, currency, { now });
+    exposure = buildExposure(twin.cashflows, currency, {
+      now,
+      direction: twin.identity.direction,
+    });
     finish("exposure", true, `현금흐름 ${twin.cashflows.length}건 상계`);
   } else {
     finish("exposure", false, "캐시플로가 없습니다 (결제예정일 미입력).");
@@ -198,7 +281,15 @@ export async function recomputeTwin(
      */
     await explain(twin, emit, finish);
 
-    return { twin, exposure, hedge: null, state: "HALTED", steps, elapsedMs: Date.now() - started };
+    return {
+      twin,
+      exposure,
+      hedge: null,
+      state: "HALTED",
+      steps,
+      elapsedMs: Date.now() - started,
+      recommendationRun: null,
+    };
   }
 
   // --- 4. 헤지 --------------------------------------------------------------
@@ -218,21 +309,16 @@ export async function recomputeTwin(
   twin.hedge = hedge?.available ? toHedgeAnalysis(hedge, seedFor(twin.identity.dealId)) : null;
 
   // --- 5. 금융 후보 ----------------------------------------------------------
+  //
+  // 에이전트(recommendProducts)가 판정을 시도하고, 실패하면 규칙 엔진(evaluateCandidates)
+  // 으로 폴백한다. 배제·보류 후보도 twin 에 남긴다 — "왜 이건 안 되는가"가 화면의
+  // 핵심 기능이다. 저장(recommendation_runs)은 여기서 하지 않는다 — saveDeal 이 twin
+  // 을 확정 짓기 전까지는 twinVersion 이 안정되지 않는다(recomputeDeal 참고).
   emit({ key: "candidates", status: "running" });
-  try {
-    const facts = buildDealFacts(twin);
-    const result = await evaluateCandidates(facts, options.preference ?? "balanced", twin.risk);
-    // 배제 후보도 twin 에 남긴다. "왜 이건 안 되는가"가 화면의 핵심 기능이다.
-    twin.candidates = [...result.eligible, ...result.excluded];
-    finish(
-      "candidates",
-      true,
-      `규칙 ${result.rulesEvaluated}개 · 적격 ${result.eligible.length} · 배제 ${result.excluded.length}`,
-    );
-  } catch (error) {
-    twin.candidates = [];
-    finish("candidates", false, `평가 실패: ${error instanceof Error ? error.message : String(error)}`);
-  }
+  const resolved = await resolveFinanceCandidates(twin, options.preference);
+  twin.candidates = resolved.candidates;
+  const recommendationRun = resolved.recommendationRun;
+  finish("candidates", !resolved.usedFallback, resolved.note);
 
   // --- 6. 일정 --------------------------------------------------------------
   emit({ key: "timeline", status: "running" });
@@ -300,6 +386,7 @@ export async function recomputeTwin(
     state: twin.governance.state,
     steps,
     elapsedMs: Date.now() - started,
+    recommendationRun,
   };
 }
 
@@ -408,6 +495,7 @@ export async function recomputeDeal(
     if (!fresh) return null;
     const retry = await recomputeTwin(fresh.twin, options);
     record = await saveDeal(retry.twin);
+    await persistRecommendationRunIfAny(dealId, record.twin, retry.recommendationRun);
     return { record, result: retry };
   }
 
@@ -418,5 +506,25 @@ export async function recomputeDeal(
     toolCalls: result.steps.filter((s) => s.ran).map((s) => s.step),
   });
 
+  await persistRecommendationRunIfAny(dealId, record.twin, result.recommendationRun);
+
   return { record, result };
+}
+
+/**
+ * 에이전트 판정 실행을 recommendation_runs 에 저장한다 — **saveDeal 이 돌려준 twin**
+ * (governance.updatedAt 이 최종 확정된 값)으로만 twinVersion 을 계산해야, 화면이 나중에
+ * `getRecommendations` 로 계산하는 버전과 일치해 캐시가 실제로 맞는다(get.ts:
+ * persistRecommendationRun 문서 참고).
+ *
+ * 저장 자체가 실패해도(DB 순간 장애 등) 재계산은 이미 끝난 뒤이므로 조용히 넘어간다 —
+ * 다음에 화면을 열 때 캐시 미스로 다시 계산될 뿐, 재계산 실패로 번지지 않는다.
+ */
+export async function persistRecommendationRunIfAny(
+  dealId: string,
+  twin: DealTwin,
+  recommendationRun: RecommendationResult | null,
+): Promise<void> {
+  if (!recommendationRun) return;
+  await persistRecommendationRun(dealId, twin, recommendationRun).catch(() => {});
 }
